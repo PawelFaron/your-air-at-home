@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>EcoLife · Jakość powietrza</title>
+<link rel="stylesheet" href="/static/style.css?v=9"/>
+<script defer src="/static/chart.umd.min.js"></script>
+<script defer src="/static/app.js?v=9"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="leaf">🌿</span>
+      <div>
+        <h1>EcoLife</h1>
+        <span class="tagline">Twój własny serwer jakości powietrza</span>
+      </div>
+    </div>
+    <div class="status">
+      <span id="conn" class="conn"><span class="dot"></span><span id="conn-txt">łączenie…</span></span>
+      <span id="updated" class="updated"></span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="cards" class="cards" aria-live="polite"></section>
+
+    <section class="history">
+      <div class="history-head">
+        <h2>Historia <span class="dev-label" id="histDev"></span></h2>
+        <div class="controls">
+          <span class="ctl-hint">Czujnik:</span>
+          <div id="devTabs" class="tabs"></div>
+          <div id="range" class="range"></div>
+          <label class="datepick">📅 <input type="date" id="datePick"/></label>
+          <button id="dateClear" class="ghost" hidden>✕ dziś</button>
+        </div>
+      </div>
+      <div id="charts" class="charts"></div>
+    </section>
+
+    <section class="compare">
+      <div class="history-head">
+        <h2>Porównanie okresów <span class="dev-label" id="cmpDev"></span></h2>
+        <div class="controls">
+          <select id="cmpMetric" class="sel"></select>
+          <select id="cmpGroup" class="sel">
+            <option value="hour">Profil dobowy (godziny)</option>
+            <option value="dow" selected>Dni tygodnia</option>
+            <option value="day">Dzień po dniu</option>
+            <option value="week">Tydzień po tygodniu</option>
+            <option value="month">Miesiąc po miesiącu</option>
+          </select>
+        </div>
+      </div>
+      <div class="cmp-card">
+        <div class="cmp-legend">
+          <span><i class="sw minmax"></i> min–max</span>
+          <span><i class="sw iqr"></i> 25–75 percentyl</span>
+          <span><i class="sw med"></i> mediana</span>
+          <span><i class="sw avg"></i> średnia</span>
+        </div>
+        <div class="chart-wrap tall"><canvas id="cmpChart"></canvas></div>
+        <div id="cmpEmpty" class="empty" hidden>Za mało danych do porównania (zbierają się z czasem).</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>EcoLife self-hosted · dane prosto z czujników (TCP&nbsp;status&nbsp;+&nbsp;UDP&nbsp;pomiary, AES-128) · bez chmury producenta</span>
+  </footer>
+</body>
+</html>

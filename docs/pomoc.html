@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instalacja i pomoc — Your Air at Home</title>
+<meta name="theme-color" content="#f8f8f1"><link rel="icon" href="assets/icon.png"><link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<a class="skip" href="#tresc">Przejdź do treści</a>
+<header><div class="wrap nav">
+<a class="brand" href="./"><img src="assets/icon.png" alt="" width="40" height="40">Your Air at Home</a>
+<nav aria-label="Menu główne"><a href="./#aplikacja">Aplikacja</a><a href="prywatnosc.html">Prywatność</a><a href="pomoc.html#instalacja">Instalacja</a><a href="pomoc.html">Pomoc</a></nav>
+<a class="pill ink github" href="https://github.com/PawelFaron/your-air-at-home">Serwer na GitHubie <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="wrap article" id="tresc"><p class="eyebrow">Pomoc / iPhone i EcoLife ECL01</p>
+<h1>Od czujnika do pierwszego wykresu.</h1>
+<p>Jeśli Twój serwer już zbiera odczyty, przejdź do <a href="#iphone">połączenia z iPhonem</a>. Bez sprzętu wybierz w aplikacji „Wypróbuj bez czujnika”. Przykładowe dane działają offline.</p>
+<p>Potrzebujesz pomocy? Napisz na <a href="mailto:ecolifesupport@pisz.to">ecolifesupport@pisz.to</a>. Podaj model czujnika, wersję iOS i komunikat błędu. Pomiń hasła, klucze, adresy i pliki konfiguracyjne.</p>
+<h2 id="instalacja">1. Przygotuj komputer w domu</h2>
+<p>Do nowej instalacji przyda się komputer z Ubuntu 24.04 lub nowszym, który pozostaje włączony. Do parowania potrzebujesz Maca z Pythonem 3, gitem i Wi-Fi. Czujnik ECL01 korzysta z sieci 2,4 GHz. Własny serwer i sprzęt zapewniasz samodzielnie.</p>
+<p>Na Ubuntu zaloguj się jako zwykły użytkownik z dostępem do sudo. Pozostaw katalog <code>~/ecolife</code> dla instalatora. Kod i pliki usług znajdziesz w <a href="https://github.com/PawelFaron/your-air-at-home">repozytorium serwera</a>.</p>
+<pre tabindex="0"><code>sudo apt update
+sudo apt install -y git python3-venv curl openssh-server
+cd ~
+git clone https://github.com/PawelFaron/your-air-at-home.git
+cd your-air-at-home
+ECO_DIR="$HOME/ecolife" bash deploy/install.sh
+systemctl is-active eco-server eco-dashboard
+curl -f http://localhost:8080/api/latest
+hostname -I</code></pre>
+<p>Dwa wyniki „active” i lista <code>[]</code> oznaczają, że serwer czeka na pierwszy odczyt. Zarezerwuj w routerze stały adres komputera w domowej sieci. W następnych poleceniach zamień <code>IP</code> na ten adres i <code>LOGIN</code> na nazwę użytkownika Ubuntu.</p>
+<p><strong>Panel działa przez HTTP bez logowania.</strong> Każdy z dostępem do panelu może czytać dane i zmieniać nazwy. Zezwól na ruch tylko w zaufanej sieci. Telefon potrzebuje portu 8080 TCP, czujnik 58300 TCP i UDP, a Mac dostępu przez SSH. Nie przekierowuj portów z internetu. Poza domem użyj własnego VPN.</p>
+<h2>2. Sparuj czujnik na Macu</h2>
+<p>Parowanie zmienia konfigurację czujnika. Uruchom tylko jeden własny czujnik w trybie parowania. Użyj osobnej sieci dla urządzeń domowych z dostępem do serwera. Podczas parowania Mac na chwilę straci internet. Zapisz instrukcję wcześniej.</p>
+<pre tabindex="0"><code>cd ~
+git clone https://github.com/PawelFaron/your-air-at-home.git
+cd your-air-at-home
+umask 077
+python3 -m venv .venv
+.venv/bin/pip install -r provision/requirements.txt
+scp LOGIN@IP:ecolife/devices.json devices.json
+cp provision/config.example.json provision/config.json
+chmod 600 provision/config.json devices.json
+nano provision/config.json</code></pre>
+<p>Wpisz nazwę Wi-Fi w <code>home_ssid</code>, hasło w <code>home_pass</code> i adres IPv4 serwera bez protokołu oraz portu w <code>report_host</code>. Zostaw <code>report_port</code> równy 58300. Zapisz przez Ctrl+O, Enter i Ctrl+X. Plik zawiera jawne hasło. Zachowaj go tylko na czas konfiguracji.</p>
+<pre tabindex="0"><code>.venv/bin/python provision/auto_provision.py --name "Salon"</code></pre>
+<p>Przytrzymaj palec na górze ECL01 do białego światła. Jeśli Mac nie przełączy się sam, wybierz sieć <code>ecolife-add-device</code>. Brak internetu w tej sieci jest normalny. Poczekaj na komunikat <strong>DONE</strong> i wróć do domowego Wi-Fi. Jeśli pojawi się błąd, przerwij procedurę przed wysłaniem pliku.</p>
+<h2>3. Przekaż listę czujników</h2>
+<p>Sprawdź lokalnie, czy nowy wpis ma UUID i czy od pobrania listy nikt nie zmienił jej na serwerze. Plik zawiera klucze czujników. Prześlij go przez SSH. Polecenie zachowa poprzednią listę na serwerze.</p>
+<pre tabindex="0"><code>scp devices.json LOGIN@IP:ecolife/devices.new
+ssh -t LOGIN@IP 'cd ~/ecolife &amp;&amp; cp -p devices.json devices.backup &amp;&amp; chmod 600 devices.new &amp;&amp; mv devices.new devices.json &amp;&amp; sudo systemctl restart eco-server'</code></pre>
+<p>Przed parowaniem każdego kolejnego czujnika pobierz aktualny <code>devices.json</code> z serwera. Powtórz parowanie z inną nazwą i ponownie wyślij listę. Po zakończeniu usuń z Maca niepotrzebne kopie <code>config.json</code> i <code>devices.json</code>.</p>
+<h2 id="iphone">4. Połącz iPhone’a</h2>
+<ol><li>Połącz telefon z domową siecią. W Safari otwórz <code>http://IP:8080</code>. Pierwszy odczyt może zająć kilka minut.</li><li>W Your Air at Home wybierz „Połącz z serwerem”. Wpisz dowolną nazwę i pełny adres panelu, razem z <code>http://</code> i portem.</li><li>Wybierz „Sprawdź połączenie”. Zezwól na dostęp do sieci lokalnej. Stuknij „Zapisz”. W ustawieniach możesz dodać kolejne serwery.</li><li>Przesuń palcem między czujnikami. Stuknij pomiar, aby zobaczyć wykres.</li></ol>
+<h2 id="pytania">Pytania i odpowiedzi</h2>
+<details><summary>Dlaczego panel się nie otwiera?</summary><p>Sprawdź IP, port 8080, zaporę serwera i izolację klientów Wi-Fi. Sieć gościnna często blokuje komunikację. Jeśli Safari działa, otwórz Ustawienia iOS → Prywatność i ochrona → Sieć lokalna i pozwól aplikacji na połączenie. Sprawdź też, czy VPN nie zmienia trasy do serwera.</p></details>
+<details><summary>Panel działa, ale brakuje pomiarów</summary><p>Sprawdź <code>report_host</code>, port 58300 TCP i UDP, właściwy wpis w <code>devices.json</code> i stan usługi <code>systemctl status eco-server</code>. Po zmianie IP serwera przywróć dawną rezerwację lub sparuj czujnik ponownie.</p></details>
+<details><summary>Jak skorygować wskazanie?</summary><p>Ustaw wzorzec obok czujnika i poczekaj na stabilny odczyt. Stuknij suwaki, wybierz parametr i tryb „Wzorzec”. Jeśli czujnik pokazuje 21,0°C, a termometr 21,1°C, wpisz 21,1. Wybierz „Zastosuj”, potem „Zapisz”. Poprawka +0,1°C obejmie także historię i alerty na tym telefonie. Wilgotność korygujesz w punktach procentowych. Panel i Apple Dom zachowują surowe dane.</p></details>
+<details><summary>Jak działają alerty i godziny ciszy?</summary><p>Stuknij dzwonek, włącz powiadomienia i zapisz. Początkowe progi to PM2.5 powyżej 35 i PM10 powyżej 50 µg/m³, temperatura poniżej 18 lub powyżej 26°C i wilgotność poza 35–65%. To propozycje ustawień. Zmienisz je dla każdego czujnika. Cisza trwa od 22.00 do 7.00 według zegara telefonu. Przypomnienia o tym samym zdarzeniu pojawiają się najwcześniej po dwóch godzinach. Możesz ustawić inny odstęp lub „Tylko raz”.</p></details>
+<details><summary>Dlaczego nie widzę powiadomienia?</summary><p>Sprawdź uprawnienia, tryb skupienia i odświeżanie w tle. W ustawieniach alertów możesz wysłać próbę. Demo pokazuje tylko ustawienia. Telefon sprawdza progi po pobraniu aktualnych danych. W tle iOS decyduje o czasie odświeżenia. Powiadomienie może się opóźnić lub nie dotrzeć po zamknięciu aplikacji, przy braku połączenia albo w trybie niskiego zużycia energii. Aplikacja nie jest systemem alarmowym.</p></details>
+<details><summary>Czy można wyłączyć światło czujnika?</summary><p>Dawna aplikacja wysyłała ustawienia jasności przez usługę producenta. Serwer lokalny odbiera informację o jasności. Ta wersja aplikacji nie steruje diodami.</p></details>
+<details><summary>Jak dodać czujniki do Apple Dom?</summary><p>Po pierwszym odczycie uruchom na Ubuntu <code>sudo systemctl enable --now eco-homekit</code>. Odczytaj kod przez <code>cat ~/ecolife/homekit.pin</code>. W aplikacji Dom wybierz dodanie akcesorium i ręcznie wprowadź kod mostka EcoLife. Potrzebujesz tej samej sieci, mDNS i portu TCP 51826. Po dodaniu kolejnego czujnika wykonaj <code>sudo systemctl restart eco-homekit</code>. Nie udostępniaj kodu parowania.</p></details>
+</main>
+<footer><div class="wrap"><div class="between"><a class="brand" href="./"><img src="assets/icon.png" alt="" width="36" height="36">Your Air at Home</a>
+<div><a href="pomoc.html">Pomoc</a><a href="prywatnosc.html">Prywatność</a><a href="https://github.com/PawelFaron/your-air-at-home">GitHub ↗</a></div></div>
+<p>Niezależna aplikacja do czujników EcoLife AirSensor ECL01. Projekt nie jest powiązany z producentem. Ekrany przedstawiają dane demonstracyjne.</p>
+</div></footer>
+</body></html>

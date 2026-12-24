@@ -1,0 +1,19 @@
+[Unit]
+Description=EcoLife collector (TCP/UDP 58300)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+WorkingDirectory=@DIR@
+Environment=ECO_DB=@DIR@/eco.db
+Environment=ECO_DEVICES=@DIR@/devices.json
+ExecStart=@DIR@/venv/bin/python @DIR@/eco_server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

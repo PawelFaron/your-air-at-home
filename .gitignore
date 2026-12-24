@@ -1,0 +1,17 @@
+.DS_Store
+.venv/
+venv/
+__pycache__/
+*.log
+*.pid
+*.db*
+*.state*
+*.pin
+*.env
+*.backup
+*.new
+devices*.json
+provision/config.json
+provision/auto_status.json
+homekit*.json
+homekit*.png

@@ -1,0 +1,5 @@
+pycryptodome>=3.20
+fastapi>=0.110
+uvicorn[standard]>=0.29
+HAP-python[QRCode]>=5.0
+qrcode[pil]>=7.4

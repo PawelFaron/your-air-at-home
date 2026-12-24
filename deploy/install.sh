@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+src=$(cd "$(dirname "$0")/.." && pwd)
+dest=$(realpath -m "${ECO_DIR:-$HOME/ecolife}")
+owner=$(id -un)
+if [[ $EUID == 0 || $dest != "$HOME/"* || $dest == "$src" || $dest == "$src/"* || ! $dest =~ ^/[A-Za-z0-9._/-]+$ || ! $owner =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "Use a regular account and a separate directory under HOME without spaces." >&2
+  exit 1
+fi
+if [[ -d $dest && ! -f $dest/.your-air-server && -n $(ls -A "$dest") ]]; then
+  echo "Choose an empty directory for the first installation." >&2
+  exit 1
+fi
+sudo -v
+install -d -m 700 "$dest" "$dest/web"
+touch "$dest/.your-air-server"
+python3 -m venv "$dest/venv"
+"$dest/venv/bin/python" -m pip install -r "$src/server/requirements.txt"
+install -m 600 "$src"/server/*.py "$dest/"
+install -m 600 "$src"/server/web/* "$dest/web/"
+if [[ ! -e $dest/devices.json ]]; then printf '[]\n' >"$dest/devices.json"; fi
+chmod 600 "$dest/devices.json"
+cd "$dest"
+venv/bin/python -c "import eco_server; eco_server.init_db()"
+for unit in "$src"/deploy/*.service; do
+  sed -e "s|@DIR@|$dest|g" -e "s|@USER@|$owner|g" "$unit" | sudo tee "/etc/systemd/system/$(basename "$unit")" >/dev/null
+done
+sudo systemctl daemon-reload
+sudo systemctl enable eco-server eco-dashboard
+sudo systemctl restart eco-server eco-dashboard
+if systemctl is-active --quiet eco-homekit; then sudo systemctl restart eco-homekit; fi
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8080/api/health
+echo

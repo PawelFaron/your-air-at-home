@@ -1,0 +1,17 @@
+[Unit]
+Description=EcoLife dashboard (8080)
+After=network-online.target
+
+[Service]
+User=@USER@
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+WorkingDirectory=@DIR@
+Environment=ECO_DB=@DIR@/eco.db
+ExecStart=@DIR@/venv/bin/uvicorn dashboard:app --host 0.0.0.0 --port 8080
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

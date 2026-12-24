@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Air at Home — aplikacja na iPhone’a do EcoLife AirSensor</title>
+<meta name="description" content="Sprawdzaj pyły, temperaturę i wilgotność z czujników EcoLife AirSensor. Własny serwer, osobne progi dla pomieszczeń, kalibracja i godziny ciszy.">
+<meta name="theme-color" content="#f8f8f1"><meta property="og:title" content="Your Air at Home">
+<meta property="og:description" content="Czujniki EcoLife, Twój serwer i aplikacja na iPhone’a. Poznaj pomiary w każdym pokoju.">
+<meta property="og:image" content="https://pawelfaron.github.io/your-air-at-home/assets/share.jpg">
+<meta property="og:locale" content="pl_PL"><meta property="og:type" content="website">
+<link rel="icon" href="assets/icon.png"><link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css"><script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#tresc">Przejdź do treści</a>
+<header><div class="wrap nav">
+<a class="brand" href="./"><img src="assets/icon.png" alt="" width="40" height="40">Your Air at Home</a>
+<nav aria-label="Menu główne"><a href="#aplikacja">Aplikacja</a><a href="#prywatnosc">Prywatność</a><a href="#start">Instalacja</a><a href="pomoc.html">Pomoc</a></nav>
+<a class="pill ink github" href="https://github.com/PawelFaron/your-air-at-home">Serwer na GitHubie <span aria-hidden="true">↗</span></a>
+</div></header>
+<main id="tresc">
+<section class="hero">
+<div class="wrap hero-in">
+<div class="intro">
+<p class="eyebrow">EcoLife AirSensor &nbsp; / &nbsp; iPhone</p>
+<h1>Zobacz, czym<br>oddychasz<span>.</span></h1>
+<p class="lead">Czy po gotowaniu wzrósł poziom pyłu? Czy w sypialni jest za sucho? Sprawdź pomiary z każdego pokoju na iPhonie. Dane przechowujesz na własnym serwerze.</p>
+<div class="actions"><a class="pill primary" href="#aplikacja">Zobacz aplikację <span aria-hidden="true">↓</span></a><a class="under" href="#start">Jak zacząć?</a></div>
+</div>
+<div class="hero-art">
+<div class="phone"><img src="assets/overview.webp" alt="Ekran salonu z dużym odczytem PM2.5 i sześcioma pomiarami" width="1206" height="2622" fetchpriority="high"></div>
+</div>
+</div>
+</section>
+<section class="wrap story" id="aplikacja">
+<div class="room">
+<img class="room-image" src="assets/room.webp" alt="Jasny salon z dużymi oknami i roślinami" loading="lazy">
+<div class="phone" id="podglad"><img id="screen" src="assets/trend.webp" alt="Wykres temperatury z całej doby" loading="lazy" width="1206" height="2622"></div>
+</div>
+<div>
+<p class="eyebrow">W każdym pokoju</p>
+<h2>Od odczytu<br>do własnych reguł.</h2>
+<div class="topics">
+<details name="features" open data-shot="trend" data-alt="Wykres temperatury z całej doby">
+<summary><span>01</span>Historia pomiarów</summary>
+<p>Dotknij temperatury, wilgotności, ciśnienia, PM2.5, PM10 lub VOC. Przesuń palcem po wykresie, żeby odczytać wynik o konkretnej godzinie. Sprawdź ostatni tydzień albo wybierz dzień w kalendarzu.</p></details>
+<details name="features" data-shot="kitchen" data-alt="Ekran kuchni ze zmienionym kolorem tła dla wyższego poziomu PM2.5">
+<summary><span>02</span>Osobny widok każdego czujnika</summary>
+<p>Przesuwaj ekrany między kuchnią, salonem i sypialnią. Kolor tła odpowiada ostatniemu pomiarowi PM2.5 według skali panelu. Po utracie łączności zobaczysz czas ostatniego odczytu.</p></details>
+<details name="features" data-shot="reference" data-alt="Kalibracja temperatury względem odczytu urządzenia wzorcowego">
+<summary><span>03</span>Kalibracja według wzorca</summary>
+<p>Termometr wskazuje o 0,1°C więcej? Podaj wartość z termometru lub wpisz poprawkę. Każdy z sześciu parametrów skorygujesz osobno. Zmiana obejmie wykresy i alerty na tym iPhonie. Oryginalne dane pozostaną na serwerze.</p></details>
+<details name="features" data-shot="limits" data-alt="Regulacja progów pyłów, temperatury i wilgotności dla salonu">
+<summary><span>04</span>Progi dla każdego pomieszczenia</summary>
+<p>Ustaw inne granice temperatury i wilgotności dla piwnicy i sypialni. Dla kuchni możesz wyciszyć jeden rodzaj alertu lub wszystkie powiadomienia.</p></details>
+<details name="features" data-shot="alerts" data-alt="Ustawienia odstępu między powiadomieniami i godzin ciszy">
+<summary><span>05</span>Cisza w wybranych godzinach</summary>
+<p>Wybierz godziny ciszy, dźwięk i odstęp od 15 minut do doby. Opcja „Tylko raz” zatrzyma przypomnienia do czasu powrotu pomiaru do normy.</p></details>
+</div>
+</div>
+</section>
+<section class="alert-band">
+<div class="wrap alert-layout">
+<div><p class="eyebrow">Powiadomienia lokalne</p><h2>Kiedy mam<br>dać znać?</h2>
+<p>Włącz alerty na iPhonie i dopasuj ustawienia do swojego domu. Obok możesz sprawdzić, jak zadziała przykładowy próg.</p>
+<p class="small">Telefon sprawdza progi po pobraniu świeżych danych. W tle iOS wybiera moment odświeżania. Poza siecią serwera albo po zamknięciu aplikacji alert może nie dotrzeć. Aplikacja nie zastępuje systemu alarmowego.</p></div>
+<div class="interactive">
+<div class="between"><label for="limit">Próg PM2.5</label><span class="tag">Symulacja</span></div>
+<div class="amount"><output id="reading" for="limit">35</output> <span>µg/m³</span></div>
+<input id="limit" type="range" min="5" max="90" value="35" step="1">
+<div class="between ticks"><span>5</span><span>90</span></div>
+<div class="notice" role="status"><span class="indicator"></span><div><strong id="verdict">Próg przekroczony</strong><p id="example">W kuchni jest 42 µg/m³. Poza godzinami ciszy iPhone może wyświetlić alert.</p></div></div>
+<p class="small">Przykład działa w przeglądarce. Nie zmienia ustawień aplikacji.</p>
+</div>
+</div></section>
+<section class="wrap private" id="prywatnosc">
+<div><p class="eyebrow">Prywatność</p><h2>Domowe dane<br>zostają u Ciebie.</h2>
+<p>Czujniki przesyłają odczyty do komputera w Twojej sieci. iPhone pyta o nie bezpośrednio Twój serwer. Możesz zapisać kilka adresów i przełączać się między nimi.</p>
+<ul class="checks"><li>Bez konta producenta i zewnętrznej chmury pomiarów</li><li>Bez reklam i narzędzi śledzących w aplikacji</li><li>Kalibracja i reguły powiadomień zapisane na iPhonie</li></ul>
+<a class="under" href="prywatnosc.html">Polityka prywatności <span aria-hidden="true">↗</span></a></div>
+<img src="assets/house.webp" alt="Oświetlony dom między drzewami o zmierzchu" loading="lazy"></section>
+<section class="start" id="start">
+<div class="wrap"><p class="eyebrow">Pierwsze uruchomienie</p><h2>Połącz swój dom.</h2>
+<div class="steps">
+<div><b>01</b><h3>Uruchom serwer</h3><p>Na komputerze z Ubuntu zainstaluj serwer EcoLife. Sprawdź w Safari, czy panel otwiera się w Twojej sieci na porcie 8080.</p></div>
+<div><b>02</b><h3>Sparuj AirSensor</h3><p>Przytrzymaj palec na górze czujnika ECL01 do białego światła. Skrypt na Macu połączy go z Wi-Fi 2,4 GHz i wskaże serwer.</p></div>
+<div><b>03</b><h3>Dodaj adres na iPhonie</h3><p>W aplikacji wybierz „Połącz z serwerem”, wpisz adres panelu i zezwól na dostęp do sieci lokalnej. Pierwszy pomiar pojawi się automatycznie.</p></div>
+</div>
+<div class="actions"><a class="pill primary" href="pomoc.html#instalacja">Instrukcja instalacji <span aria-hidden="true">→</span></a><a class="under" href="https://github.com/PawelFaron/your-air-at-home">Repozytorium serwera ↗</a></div>
+<p class="small">Wymagany iPhone z iOS 17 lub nowszym. Bez sprzętu możesz skorzystać z opcji „Wypróbuj bez czujnika”.</p>
+</div></section>
+<section class="wrap contact"><div><p class="eyebrow">Pomoc</p><h2>Masz pytanie?</h2><a class="under" href="pomoc.html">Zobacz pytania i odpowiedzi →</a></div>
+<a class="pill ink" href="mailto:ecolifesupport@pisz.to">ecolifesupport@pisz.to <span aria-hidden="true">↗</span></a></section>
+</main>
+<footer><div class="wrap"><div class="between"><a class="brand" href="./"><img src="assets/icon.png" alt="" width="36" height="36">Your Air at Home</a>
+<div><a href="pomoc.html">Pomoc</a><a href="prywatnosc.html">Prywatność</a><a href="https://github.com/PawelFaron/your-air-at-home">GitHub ↗</a></div></div>
+<p>Niezależna aplikacja do czujników EcoLife AirSensor ECL01. Projekt nie jest powiązany z producentem. Ekrany przedstawiają dane demonstracyjne.</p>
+</div></footer>
+</body></html>

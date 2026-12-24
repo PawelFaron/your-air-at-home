@@ -1,0 +1,19 @@
+[Unit]
+Description=EcoLife HomeKit bridge (Apple Home)
+After=network-online.target eco-server.service
+Wants=network-online.target
+
+[Service]
+User=@USER@
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+WorkingDirectory=@DIR@
+Environment=ECO_DB=@DIR@/eco.db
+Environment=ECO_HK_PERSIST=@DIR@/homekit.state
+ExecStart=@DIR@/venv/bin/python @DIR@/homekit_bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
