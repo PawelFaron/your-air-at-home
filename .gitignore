@@ -15,3 +15,5 @@ provision/config.json
 provision/auto_status.json
 homekit*.json
 homekit*.png
+
+.eco-remote.sha256

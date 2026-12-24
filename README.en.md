@@ -22,7 +22,7 @@ hostname -I
 
 An empty list means the server is ready. Open http://IP:8080 using your server’s LAN address instead of IP. On iPhone tap “Connect to server” and enter the same address.
 
-**Restrict access to a trusted network.** The HTTP dashboard listens on all interfaces without authentication. Anyone with access can read measurements and rename sensors. Never expose these ports to the internet. Use a VPN for remote access.
+**Restrict access to a trusted network.** The HTTP dashboard listens on all interfaces without authentication. Anyone with access can read measurements and rename sensors. Never expose these ports to the internet. For remote access use a VPN or [the authenticated HTTPS API with Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/en/help.html#remote). The API listens only on 127.0.0.1:8081. Once connected, you can disable the dashboard.
 
 | Service | Port | Access |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ journalctl -u eco-server -u eco-dashboard -n 40
 
 ## Testing
 
-From the source directory run `~/ecolife/venv/bin/python -m unittest discover -s tests -v` after installation. Tests use a temporary database and registry without hardware.
+From the source directory run `~/ecolife/venv/bin/python -m pip install httpx && ~/ecolife/venv/bin/python -m unittest discover -s tests -v` after installation. Tests use a temporary database and registry without hardware.
 
 ## Project
 

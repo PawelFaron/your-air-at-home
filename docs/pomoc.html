@@ -29,7 +29,7 @@ systemctl is-active eco-server eco-dashboard
 curl -f http://localhost:8080/api/latest
 hostname -I</code></pre>
 <p>Dwa wyniki „active” i lista <code>[]</code> oznaczają, że serwer czeka na pierwszy odczyt. Zarezerwuj w routerze stały adres komputera w domowej sieci. W następnych poleceniach zamień <code>IP</code> na ten adres i <code>LOGIN</code> na nazwę użytkownika Ubuntu.</p>
-<p><strong>Panel działa przez HTTP bez logowania.</strong> Każdy z dostępem do panelu może czytać dane i zmieniać nazwy. Zezwól na ruch tylko w zaufanej sieci. Telefon potrzebuje portu 8080 TCP, czujnik 58300 TCP i UDP, a Mac dostępu przez SSH. Nie przekierowuj portów z internetu. Poza domem użyj własnego VPN.</p>
+<p><strong>Panel działa przez HTTP bez logowania.</strong> Każdy z dostępem do panelu może czytać dane i zmieniać nazwy. Zezwól na ruch tylko w zaufanej sieci. Telefon potrzebuje portu 8080 TCP, czujnik 58300 TCP i UDP, a Mac dostępu przez SSH. Nie przekierowuj portów z internetu. Poza domem użyj VPN lub <a href="#remote">HTTPS z logowaniem</a>.</p>
 <h2>2. Sparuj czujnik na Macu</h2>
 <p>Parowanie zmienia konfigurację czujnika. Uruchom tylko jeden własny czujnik w trybie parowania. Użyj osobnej sieci dla urządzeń domowych z dostępem do serwera. Podczas parowania Mac na chwilę straci internet. Zapisz instrukcję wcześniej.</p>
 <pre tabindex="0"><code>cd ~
@@ -52,6 +52,26 @@ ssh -t LOGIN@IP 'cd ~/ecolife &amp;&amp; cp -p devices.json devices.backup &amp;
 <p>Przed parowaniem każdego kolejnego czujnika pobierz aktualny <code>devices.json</code> z serwera. Powtórz parowanie z inną nazwą i ponownie wyślij listę. Po zakończeniu usuń z Maca niepotrzebne kopie <code>config.json</code> i <code>devices.json</code>.</p>
 <h2 id="iphone">4. Połącz iPhone’a</h2>
 <ol><li>Połącz telefon z domową siecią. W Safari otwórz <code>http://IP:8080</code>. Pierwszy odczyt może zająć kilka minut.</li><li>W Your Air at Home wybierz „Połącz z serwerem”. Wpisz dowolną nazwę i pełny adres panelu, razem z <code>http://</code> i portem.</li><li>Wybierz „Sprawdź połączenie”. Zezwól na dostęp do sieci lokalnej. Stuknij „Zapisz”. W ustawieniach możesz dodać kolejne serwery.</li><li>Przesuń palcem między czujnikami. Stuknij pomiar, aby zobaczyć wykres.</li></ol>
+<h2 id="remote">Pomiary poza domem</h2>
+<p>Możesz użyć własnego VPN lub uruchomić API przez <a href="https://tailscale.com/kb/1223/funnel">Tailscale Funnel</a>. Funnel udostępnia adres w internecie. iPhone potrzebuje tylko dostępu do sieci. Dane chroni hasło. Każdy, kto je zna, może odczytać pomiary, przeglądać historię i zmieniać nazwy czujników.</p>
+<ol><li>Na serwerze z działającą instalacją z tego repozytorium zainstaluj Tailscale i zaloguj się. Włącz HTTPS i uprawnienia Funnel zgodnie z instrukcją Tailscale. Sprawdź, czy port 8081 jest wolny. Upewnij się, że ścieżka <code>/ecolife</code> jest wolna i że inne usługi pod tą domeną mogą być publiczne.</li>
+<li>W prywatnym terminalu na Ubuntu wykonaj poniższe polecenia. Zapisz hasło w menedżerze haseł. Login to <code>air</code>. Skrypt wyświetla hasło tylko przy pierwszej konfiguracji.</li></ol>
+<pre tabindex="0"><code>cd ~/your-air-at-home
+git pull --ff-only
+bash deploy/enable-remote.sh
+sudo tailscale funnel status</code></pre>
+<p>Po potwierdzeniu gotowości API i sprawdzeniu tras dodaj wyłącznie ścieżkę aplikacji. Nie przekierowuj portów 8080, 8081 ani 58300 w routerze.</p>
+<pre tabindex="0"><code>sudo tailscale funnel --bg --https=443 --set-path=/ecolife http://127.0.0.1:8081
+sudo tailscale funnel status</code></pre>
+<p>W aplikacji otwórz Ustawienia. Stuknij ołówek przy serwerze, aby zachować korekty i alerty. Wpisz adres HTTPS z wyniku polecenia wraz z końcówką <code>/ecolife</code>. Pomiń <code>/api/latest</code>. Włącz „Logowanie”, podaj login i hasło, sprawdź połączenie i zapisz. Wyłącz Wi-Fi na telefonie i sprawdź historię przez sieć komórkową.</p>
+<p>Gdy połączenie działa, możesz zamknąć stary panel HTTP w sieci domowej. Pozostałe urządzenia używające adresu z portem 8080 będą wymagać nowej konfiguracji. Zbieranie pomiarów i Apple Dom działają niezależnie.</p>
+<pre tabindex="0"><code>sudo systemctl disable --now eco-dashboard.service</code></pre>
+<details><summary>Jak zmienić hasło lub wyłączyć dostęp?</summary><p>Żeby wymienić hasło, wykonaj te polecenia i zapisz nowe hasło na wszystkich telefonach. Restart unieważnia stare hasło.</p>
+<pre tabindex="0"><code>cd ~/ecolife
+venv/bin/python remote.py generate &amp;&amp; systemctl --user restart eco-remote</code></pre>
+<p>Aby wyłączyć dostęp, usuń tylko trasę EcoLife i zatrzymaj API.</p>
+<pre tabindex="0"><code>sudo tailscale funnel --https=443 --set-path=/ecolife off
+systemctl --user disable --now eco-remote</code></pre></details>
 <h2 id="pytania">Pytania i odpowiedzi</h2>
 <details><summary>Jak czytać wykresy?</summary><p>Miniatury pokazują ostatnie sześć godzin. Stuknij kafelek, by otworzyć historię. Przy dłuższych zakresach linia trendu pokazuje średnią w kolejnych przedziałach czasu. Dla doby to 15 minut. Pas wokół linii pokazuje zakres od najniższego do najwyższego pomiaru. W menu „Trend” wybierz „Każdy pomiar”, żeby obejrzeć poszczególne odczyty. Przerwa w linii oznacza brak danych.</p><p>Stuknij wykres lub przesuń po nim palcem, by odczytać wynik. Dotknij „Minimum” albo „Maksimum”, żeby sprawdzić godzinę pomiaru. Wróć przez „Ostatni pomiar”. Statystyki uwzględniają wszystkie próbki po kalibracji. Zmiana widoku nie wpływa na alerty.</p></details>
 <details><summary>Dlaczego panel się nie otwiera?</summary><p>Sprawdź IP, port 8080, zaporę serwera i izolację klientów Wi-Fi. Sieć gościnna często blokuje komunikację. Jeśli Safari działa, otwórz Ustawienia iOS → Prywatność i ochrona → Sieć lokalna i pozwól aplikacji na połączenie. Sprawdź też, czy VPN nie zmienia trasy do serwera.</p></details>

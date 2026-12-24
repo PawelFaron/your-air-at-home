@@ -1,0 +1,14 @@
+[Unit]
+Description=Your Air at Home authenticated API
+
+[Service]
+UMask=0077
+NoNewPrivileges=yes
+WorkingDirectory=@DIR@
+Environment=ECO_DB=@DIR@/eco.db
+ExecStart=@DIR@/venv/bin/uvicorn remote:create_app --factory --host 127.0.0.1 --port 8081 --no-proxy-headers --no-access-log --ws none --limit-concurrency 32
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

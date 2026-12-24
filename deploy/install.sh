@@ -27,8 +27,21 @@ for unit in "$src"/deploy/*.service; do
   sed -e "s|@DIR@|$dest|g" -e "s|@USER@|$owner|g" "$unit" | sudo tee "/etc/systemd/system/$(basename "$unit")" >/dev/null
 done
 sudo systemctl daemon-reload
-sudo systemctl enable eco-server eco-dashboard
-sudo systemctl restart eco-server eco-dashboard
+sudo systemctl enable eco-server
+sudo systemctl restart eco-server
+if [[ -f .eco-remote.sha256 ]]; then
+  # Keep a disabled HTTP dashboard disabled on upgrades.
+  systemctl --user restart eco-remote
+  if systemctl is-active --quiet eco-dashboard; then sudo systemctl restart eco-dashboard; fi
+else
+  sudo systemctl enable eco-dashboard
+  sudo systemctl restart eco-dashboard
+fi
 if systemctl is-active --quiet eco-homekit; then sudo systemctl restart eco-homekit; fi
-curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8080/api/health
-echo
+if [[ -f .eco-remote.sha256 ]]; then
+  code=$(curl -sS --noproxy '*' --retry 8 --retry-connrefused --retry-delay 1 -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/latest)
+  [[ $code == 401 ]]
+else
+  curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8080/api/health
+  echo
+fi

@@ -24,7 +24,7 @@ hostname -I
 
 Pusta lista oznacza, że panel czeka na dane. Otwórz http://IP:8080 w domowej sieci. Wstaw własny adres zamiast IP. W aplikacji na iPhonie wybierz „Połącz z serwerem” i wpisz ten sam adres.
 
-**Ogranicz dostęp do zaufanej sieci.** Domyślny panel HTTP słucha na wszystkich interfejsach i nie wymaga logowania. Osoby z dostępem mogą czytać pomiary i zmieniać nazwy. Nie wystawiaj tych usług do internetu. Do połączenia zdalnego użyj własnego VPN.
+**Ogranicz dostęp do zaufanej sieci.** Domyślny panel HTTP słucha na wszystkich interfejsach i nie wymaga logowania. Osoby z dostępem mogą czytać pomiary i zmieniać nazwy. Nie wystawiaj tych usług do internetu. Poza domem możesz użyć VPN lub [osobnego API z logowaniem przez HTTPS i Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/pomoc.html#remote). API nasłuchuje tylko na 127.0.0.1:8081. Po jego uruchomieniu możesz wyłączyć panel.
 
 | Usługa | Port | Dostęp |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ journalctl -u eco-server -u eco-dashboard -n 40
 
 ## Testy
 
-Po instalacji przejdź do katalogu źródeł i uruchom `~/ecolife/venv/bin/python -m unittest discover -s tests -v`. Testy tworzą tymczasową bazę i listę czujników. Można je wykonać bez sprzętu.
+Po instalacji przejdź do katalogu źródeł i uruchom `~/ecolife/venv/bin/python -m pip install httpx && ~/ecolife/venv/bin/python -m unittest discover -s tests -v`. Testy tworzą tymczasową bazę i listę czujników. Można je wykonać bez sprzętu.
 
 ## Projekt
 
