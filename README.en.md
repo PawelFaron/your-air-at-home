@@ -1,0 +1,66 @@
+# Your Air at Home · EcoLife ECL01 server
+
+[Polski](README.md) · [Setup guide](https://pawelfaron.github.io/your-air-at-home/en/help.html#setup) · [iPhone app](https://pawelfaron.github.io/your-air-at-home/en/) · [Privacy](https://pawelfaron.github.io/your-air-at-home/en/privacy.html)
+
+Collect readings from EcoLife AirSensor devices on your own computer. The server stores history in SQLite and serves a local dashboard with a bundled copy of Chart.js. Use it without an iPhone or a manufacturer account. The iOS app and setup guides support English and Polish. The web dashboard uses Polish labels.
+
+## Install on Ubuntu 24.04
+
+Use a regular account with sudo access. Reserve a local IPv4 address for the computer in your router. Leave ~/ecolife free for the initial installation. The script installs Python dependencies in a virtual environment and sets up systemd services. Internet access is required during installation.
+
+```bash
+sudo apt update
+sudo apt install -y git python3-venv curl openssh-server
+cd ~
+git clone https://github.com/PawelFaron/your-air-at-home.git
+cd your-air-at-home
+ECO_DIR="$HOME/ecolife" bash deploy/install.sh
+systemctl is-active eco-server eco-dashboard
+curl -f http://localhost:8080/api/latest
+hostname -I
+```
+
+An empty list means the server is ready. Open http://IP:8080 using your server’s LAN address instead of IP. On iPhone tap “Connect to server” and enter the same address.
+
+**Restrict access to a trusted network.** The HTTP dashboard listens on all interfaces without authentication. Anyone with access can read measurements and rename sensors. Never expose these ports to the internet. Use a VPN for remote access.
+
+| Service | Port | Access |
+| --- | --- | --- |
+| eco-server | TCP and UDP 58300 | Sensors |
+| eco-dashboard | TCP 8080 | Phone and browser |
+| SSH | TCP 22 | Administrator |
+| eco-homekit (optional) | TCP 51826 and mDNS | Apple Home |
+
+## Pairing from a Mac
+
+Follow the [complete pairing instructions](https://pawelfaron.github.io/your-air-at-home/en/help.html#setup). Use a dedicated 2.4 GHz network with access to the server. The Mac temporarily switches to the sensor network without internet. ECL01 devices use legacy setup parameters. Pair in a trusted environment and use a unique Wi-Fi password.
+
+Before pairing each device, download the current ~/ecolife/devices.json from the server into your local project directory. Copy provision/config.example.json to provision/config.json and enter Wi-Fi settings and a private server IPv4 address without a protocol or port. Install dependencies from provision/requirements.txt in a virtual environment and run the pairing command.
+
+```bash
+.venv/bin/python provision/auto_provision.py --name "Living room"
+```
+
+Hold the top of the ECL01 until the light turns white. After DONE, transfer the updated registry and restart eco-server as shown in the guide. Pairing the same UUID again replaces its entry. Keep config.json, devices.json, the database, bridge state and backups private. Remove unneeded local copies.
+
+## Apple Home
+
+After the first reading, start the optional bridge and retrieve its code on the server. In the Home app add an accessory and enter the code manually.
+
+```bash
+sudo systemctl enable --now eco-homekit
+cat ~/ecolife/homekit.pin
+```
+
+Run `sudo systemctl restart eco-homekit` after adding or renaming sensors. Protect homekit.pin and homekit.state.
+
+## Updating and troubleshooting
+
+Back up the working directory privately with the services stopped or use SQLite’s backup mechanism. In the source directory run `git pull --ff-only` and rerun the installer with the same ECO_DIR. The database and registry are preserved. Monitor free disk space as history has no automatic expiry.
+
+```bash
+curl -f http://localhost:8080/api/health
+journalctl -u eco-server -u eco-dashboard -n 40
+```
+
+This independent integration is unaffiliated with the manufacturer. Readings are for information only. This repository includes the server, macOS setup tool and GitHub Pages site in docs. See [asset credits and licences](README.md#projekt). Contact [ecolifesupport@pisz.to](mailto:ecolifesupport@pisz.to).

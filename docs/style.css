@@ -126,3 +126,7 @@ body{font-size:16px}.wrap{width:89%}.nav{padding-block:14px}.brand{font-size:17p
 footer .between>div{gap:18px}.actions{gap:20px}.notice{padding:15px;gap:10px}.article{margin:32px auto 72px}.article pre{padding:16px;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+.lang{border:1px solid var(--line);border-radius:30px;font-size:13px;padding:5px 13px}
+@media(max-width:850px){.nav nav{display:flex}.nav nav a{display:none}.nav nav .lang{display:block}.nav .github{display:none}}
+@media(max-width:700px){.nav nav a:nth-last-child(2){display:block}.nav nav{gap:12px}.nav{gap:6px}}
+@media(max-width:400px){.nav nav a:nth-last-child(2){display:none}}

@@ -1,5 +1,6 @@
 # Your Air at Home · serwer EcoLife ECL01
 
+[English](README.en.md) · [Setup guide](https://pawelfaron.github.io/your-air-at-home/en/help.html)
 Odbieraj pomiary z czujników EcoLife AirSensor na własnym komputerze. Historia pozostaje w SQLite. Panel działa w przeglądarce, również bez aplikacji na iPhone’a. Wykresy korzystają z lokalnej kopii Chart.js. Serwer nie potrzebuje konta producenta.
 
 **[Instalacja krok po kroku](https://pawelfaron.github.io/your-air-at-home/pomoc.html#instalacja)** · [Strona aplikacji](https://pawelfaron.github.io/your-air-at-home/) · [Prywatność](https://pawelfaron.github.io/your-air-at-home/prywatnosc.html)

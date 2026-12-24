@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Air at Home — EcoLife AirSensor for iPhone</title>
+<meta name="description" content="Check PM2.5, PM10, temperature and humidity from EcoLife sensors. Use your own server and customise calibration, thresholds and quiet hours.">
+<meta name="theme-color" content="#f8f8f1"><meta property="og:title" content="Your Air at Home">
+<meta property="og:description" content="EcoLife sensors, your own server and an iPhone. See readings from every room.">
+<meta property="og:image" content="https://pawelfaron.github.io/your-air-at-home/en/assets/share.jpg">
+<meta property="og:locale" content="en_GB"><meta property="og:type" content="website">
+<link rel="icon" href="../assets/icon.png"><link rel="apple-touch-icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../style.css"><script defer src="../site.js"></script>
+<link rel="alternate" hreflang="pl" href="https://pawelfaron.github.io/your-air-at-home/"><link rel="alternate" hreflang="en" href="https://pawelfaron.github.io/your-air-at-home/en/"><link rel="canonical" href="https://pawelfaron.github.io/your-air-at-home/en/"></head>
+<body>
+<a class="skip" href="#tresc">Skip to content</a>
+<header><div class="wrap nav">
+<a class="brand" href="./"><img src="../assets/icon.png" alt="" width="40" height="40">Your Air at Home</a>
+<nav aria-label="Main navigation"><a href="#app">App</a><a href="#privacy">Privacy</a><a href="#start">Setup</a><a href="help.html">Support</a><a class="lang" lang="pl" hreflang="pl" href="../">Polski</a></nav>
+<a class="pill ink github" href="https://github.com/PawelFaron/your-air-at-home">Server on GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main id="tresc">
+<section class="hero">
+<div class="wrap hero-in">
+<div class="intro">
+<p class="eyebrow">EcoLife AirSensor &nbsp; / &nbsp; iPhone</p>
+<h1>See the air<br>you breathe<span>.</span></h1>
+<p class="lead">How much dust is in the air after cooking? Is your bedroom too dry? Check each room on your iPhone and keep your readings on your own server.</p>
+<div class="actions"><a class="pill primary" href="#app">Explore the app <span aria-hidden="true">↓</span></a><a class="under" href="#start">Get started</a></div>
+</div>
+<div class="hero-art">
+<div class="phone"><img src="assets/overview.webp" alt="Living room screen with PM2.5 and six readings" width="1206" height="2622" fetchpriority="high"></div>
+</div>
+</div>
+</section>
+<section class="wrap story" id="app">
+<div class="room">
+<img class="room-image" src="../assets/room.webp" alt="Bright living room with large windows and plants" loading="lazy">
+<div class="phone" id="podglad"><img id="screen" src="assets/trend.webp" alt="Temperature over 24 hours" loading="lazy" width="1206" height="2622"></div>
+</div>
+<div>
+<p class="eyebrow">Room by room</p>
+<h2>Your readings,<br>your rules.</h2>
+<div class="topics">
+<details name="features" open data-shot="trend" data-alt="Temperature over 24 hours">
+<summary><span>01</span>Reading history</summary>
+<p>Tap temperature, humidity, pressure, PM2.5, PM10 or VOC. Drag along the chart to check a specific time. Review the last week or pick a day on the calendar.</p></details>
+<details name="features" data-shot="kitchen" data-alt="Kitchen screen with a higher PM2.5 reading and amber background">
+<summary><span>02</span>A view for each sensor</summary>
+<p>Swipe between the kitchen, living room and bedroom. The background follows the latest PM2.5 reading using the scale on your dashboard. If the sensor goes offline, you can see when it last reported.</p></details>
+<details name="features" data-shot="reference" data-alt="Temperature calibration using a reference thermometer">
+<summary><span>03</span>Calibrate against a reference</summary>
+<p>Does your thermometer read 0.1°C higher? Enter its reading or add an offset. Adjust all six measurements separately. Charts and alerts on this iPhone use the adjusted values. Your server keeps the originals.</p></details>
+<details name="features" data-shot="limits" data-alt="Living room thresholds for particles, temperature and humidity">
+<summary><span>04</span>Thresholds for each room</summary>
+<p>Set different temperature and humidity limits for the cellar and bedroom. Mute a single alert or all alerts in the kitchen.</p></details>
+<details name="features" data-shot="alerts" data-alt="Reminder interval and quiet hours">
+<summary><span>05</span>Quiet hours and reminders</summary>
+<p>Choose quiet hours, sound and a repeat interval from 15 minutes to 24 hours. Select “Only once” to wait until the reading returns to normal before getting another alert.</p></details>
+</div>
+</div>
+</section>
+<section class="alert-band">
+<div class="wrap alert-layout">
+<div><p class="eyebrow">Local notifications</p><h2>When do you<br>want an alert?</h2>
+<p>Enable alerts on your iPhone and set limits for your home. Move the slider to try a sample threshold.</p>
+<p class="small">The phone checks limits when fresh readings arrive. iOS controls background refresh. Alerts can be delayed or missed if the server is unreachable or you force quit the app. The app cannot replace a safety alarm.</p></div>
+<div class="interactive">
+<div class="between"><label for="limit">PM2.5 threshold</label><span class="tag">Demo</span></div>
+<div class="amount"><output id="reading" for="limit">35</output> <span>µg/m³</span></div>
+<input id="limit" type="range" min="5" max="90" value="35" step="1">
+<div class="between ticks"><span>5</span><span>90</span></div>
+<div class="notice" role="status"><span class="indicator"></span><div><strong id="verdict">Above threshold</strong><p id="example">The kitchen reads 42 µg/m³. Your iPhone may send an alert outside quiet hours.</p></div></div>
+<p class="small">This example runs in your browser. It won’t change the app’s settings.</p>
+</div>
+</div></section>
+<section class="wrap private" id="privacy">
+<div><p class="eyebrow">Privacy</p><h2>Your home,<br>your data.</h2>
+<p>Sensors report to a computer on your network. Your iPhone gets readings directly from it. Save multiple server addresses and switch between them.</p>
+<ul class="checks"><li>No manufacturer account or external cloud required</li><li>No ads or tracking in the app</li><li>Offsets and notification rules stay on your iPhone</li></ul>
+<a class="under" href="privacy.html">Privacy policy <span aria-hidden="true">↗</span></a></div>
+<img src="../assets/house.webp" alt="A house among trees at dusk" loading="lazy"></section>
+<section class="start" id="start">
+<div class="wrap"><p class="eyebrow">First steps</p><h2>Connect your home.</h2>
+<div class="steps">
+<div><b>01</b><h3>Run the server</h3><p>Install the server on an Ubuntu computer. Use Safari to check that the dashboard opens on your network on port 8080.</p></div>
+<div><b>02</b><h3>Pair your AirSensor</h3><p>Hold the top of your ECL01 until the light turns white. A setup script on your Mac connects it to 2.4 GHz Wi-Fi and points it to your server.</p></div>
+<div><b>03</b><h3>Add the address on iPhone</h3><p>Tap “Connect to server”, enter the address of your dashboard and allow Local Network access. Your first reading appears automatically.</p></div>
+</div>
+<div class="actions"><a class="pill primary" href="help.html#setup">Setup guide <span aria-hidden="true">→</span></a><a class="under" href="https://github.com/PawelFaron/your-air-at-home">Server repository ↗</a></div>
+<p class="small">Requires an iPhone with iOS 17 or later. No hardware yet? Select “Try without a sensor” to explore sample data.</p>
+</div></section>
+<section class="wrap contact"><div><p class="eyebrow">Support</p><h2>Need a hand?</h2><a class="under" href="help.html#faq">Read the FAQ →</a></div>
+<a class="pill ink" href="mailto:ecolifesupport@pisz.to">ecolifesupport@pisz.to <span aria-hidden="true">↗</span></a></section>
+</main>
+<footer><div class="wrap"><div class="between"><a class="brand" href="./"><img src="../assets/icon.png" alt="" width="36" height="36">Your Air at Home</a>
+<div><a href="help.html">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/PawelFaron/your-air-at-home">GitHub ↗</a></div></div>
+<p>An independent app for EcoLife AirSensor ECL01. No affiliation with the manufacturer. Screens show sample data.</p>
+</div></footer>
+</body></html>

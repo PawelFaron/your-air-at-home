@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setup and support — Your Air at Home</title>
+<meta name="theme-color" content="#f8f8f1"><link rel="icon" href="../assets/icon.png"><link rel="apple-touch-icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../style.css"><link rel="alternate" hreflang="pl" href="https://pawelfaron.github.io/your-air-at-home/pomoc.html"><link rel="alternate" hreflang="en" href="https://pawelfaron.github.io/your-air-at-home/en/help.html"><link rel="canonical" href="https://pawelfaron.github.io/your-air-at-home/en/help.html"></head>
+<body>
+<a class="skip" href="#tresc">Skip to content</a>
+<header><div class="wrap nav">
+<a class="brand" href="./"><img src="../assets/icon.png" alt="" width="40" height="40">Your Air at Home</a>
+<nav aria-label="Main navigation"><a href="./#app">App</a><a href="privacy.html">Privacy</a><a href="help.html#setup">Setup</a><a href="help.html">Support</a><a class="lang" lang="pl" hreflang="pl" href="../pomoc.html">Polski</a></nav>
+<a class="pill ink github" href="https://github.com/PawelFaron/your-air-at-home">Server on GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="wrap article" id="tresc">
+<p class="eyebrow">Support / iPhone and EcoLife ECL01</p>
+<h1>From sensor to first chart.</h1>
+<p>Already collecting data? <a href="#iphone">Connect your iPhone</a>. To explore the app without hardware, <a href="#demo">try the demo</a>. For questions, email <a href="mailto:ecolifesupport@pisz.to">ecolifesupport@pisz.to</a> with your sensor model, iOS version and the error message. Omit passwords, private addresses, keys and configuration files.</p>
+<h2 id="demo">Try the app without hardware</h2>
+<p>On the welcome screen, tap <strong>Try without a sensor</strong> (“Wypróbuj bez czujnika” in Polish). The demo works offline without an account. Swipe between three rooms and tap a reading for its history. Drag along the chart to inspect a value. Use the sliders icon to calibrate a sensor. Tap the bell to preview thresholds, quiet hours and reminders. Demo mode never sends notifications.</p>
+<p>Tap Settings → End demo (“Ustawienia” → “Zakończ demonstrację”) to return. To change the language, open iPhone Settings → Apps → Your Air → Language. On iOS 17, select Your Air directly in Settings. If the option is missing, add a second preferred language under General → Language &amp; Region.</p>
+<h2 id="setup">1. Set up a home server</h2>
+<p>Live data requires your own ECL01, a computer running Ubuntu 24.04 or later that stays on, and 2.4 GHz Wi-Fi. Pairing requires a Mac with Python 3, Git and Wi-Fi. Hardware and hosting are separate from the iPhone app.</p>
+<p>On Ubuntu, sign in as a regular user with sudo access. Leave <code>~/ecolife</code> free for the installer. The <a href="https://github.com/PawelFaron/your-air-at-home">server repository</a> contains the source and service files.</p>
+<pre tabindex="0"><code>sudo apt update
+sudo apt install -y git python3-venv curl openssh-server
+cd ~
+git clone https://github.com/PawelFaron/your-air-at-home.git
+cd your-air-at-home
+ECO_DIR="$HOME/ecolife" bash deploy/install.sh
+systemctl is-active eco-server eco-dashboard
+curl -f http://localhost:8080/api/latest
+hostname -I</code></pre>
+<p>Two “active” results and an empty list <code>[]</code> mean the server is ready. Reserve its local IPv4 address in your router. Replace <code>IP</code> with that address and <code>LOGIN</code> with your Ubuntu username throughout this guide.</p>
+<p><strong>The HTTP dashboard is unencrypted and has no login.</strong> Anyone with access can read measurements and rename sensors. Limit access to your trusted network. Your phone needs TCP 8080, the sensor needs TCP and UDP 58300, and the Mac needs SSH. Never forward these ports to the internet. For remote access use your own VPN.</p>
+<h2>2. Pair one sensor from your Mac</h2>
+<p>Pairing changes the settings on your device. Put only one of your own sensors into setup mode at a time. Use a dedicated Wi-Fi network with access to the server. Your Mac may briefly lose internet access. Save this guide before you start.</p>
+<pre tabindex="0"><code>cd ~
+git clone https://github.com/PawelFaron/your-air-at-home.git
+cd your-air-at-home
+umask 077
+python3 -m venv .venv
+.venv/bin/pip install -r provision/requirements.txt
+scp LOGIN@IP:ecolife/devices.json devices.json
+cp provision/config.example.json provision/config.json
+chmod 600 provision/config.json devices.json
+nano provision/config.json</code></pre>
+<p>Set <code>home_ssid</code> to the Wi-Fi name, <code>home_pass</code> to its password and <code>report_host</code> to the private IPv4 address of your server without a protocol or port. Leave <code>report_port</code> at 58300. Save with Control+O, Return and Control+X. The file contains a plaintext password. Keep it only as long as needed.</p>
+<pre tabindex="0"><code>.venv/bin/python provision/auto_provision.py --name "Living room"</code></pre>
+<p>Touch and hold the top of your ECL01 until the light turns white. If your Mac does not switch automatically, join <code>ecolife-add-device</code>. This network has no internet. Wait for <strong>DONE</strong> and reconnect to your normal Wi-Fi. If pairing fails, stop before copying anything to the server.</p>
+<h2>3. Transfer the sensor list</h2>
+<p>Check that the new entry contains a UUID and nobody has changed the server’s list since you downloaded it. The file contains private sensor keys. The following commands transfer it via SSH and back up the previous list.</p>
+<pre tabindex="0"><code>scp devices.json LOGIN@IP:ecolife/devices.new
+ssh -t LOGIN@IP 'cd ~/ecolife &amp;&amp; cp -p devices.json devices.backup &amp;&amp; chmod 600 devices.new &amp;&amp; mv devices.new devices.json &amp;&amp; sudo systemctl restart eco-server'</code></pre>
+<p>For another sensor, download the latest devices.json again, run the pairing script with a different name and repeat the transfer. Remove unnecessary copies of config.json and devices.json from the Mac after setup.</p>
+<h2 id="iphone">4. Connect your iPhone</h2>
+<ol><li>Join the same network. Open <code>http://IP:8080</code> in Safari. The first reading can take a few minutes. The server’s web dashboard uses Polish labels.</li><li>Tap “Connect to server” in Your Air at Home. Enter any name and the full address including <code>http://</code> and the port.</li><li>Tap “Test connection”, allow Local Network access and tap “Save”. Add more servers in Settings.</li><li>Swipe between rooms and tap any measurement to see its chart.</li></ol>
+<h2 id="faq">Frequently asked questions</h2>
+<details><summary>Why can’t I open the dashboard?</summary><p>Check the address, port 8080, firewall and Wi-Fi client isolation. Guest networks often block communication between devices. If Safari works, check Settings → Privacy &amp; Security → Local Network. A VPN may also change the route to your server.</p></details>
+<details><summary>The dashboard opens but there is no data</summary><p>Check report_host, TCP and UDP port 58300, devices.json and <code>systemctl status eco-server</code>. If the server IP changed, restore its address reservation or pair the sensor again.</p></details>
+<details><summary>How do I calibrate a reading?</summary><p>Place a reference device next to the sensor and let both settle. Tap the sliders, select a measurement and choose “Reference”. If the sensor reads 21.0°C and the thermometer reads 21.1°C, enter 21.1. Tap “Apply”, then “Save”. The +0.1°C offset affects charts and alerts on this phone. Humidity uses percentage points. The dashboard and Apple Home keep the original values.</p></details>
+<details><summary>What triggers a notification?</summary><p>Tap the bell, enable notifications and save. The initial limits are PM2.5 above 35 and PM10 above 50 µg/m³, temperature outside 18–26°C and humidity outside 35–65%. Adjust them separately for each room. Quiet hours run from 10 pm to 7 am local time. The same event can repeat after two hours. Choose another interval or “Only once”.</p></details>
+<details><summary>Why did I miss an alert?</summary><p>Check permissions, Focus and Background App Refresh. Try a test notification. Your phone evaluates fresh readings when it can reach the server. iOS controls background updates. Alerts can be delayed or missed after force quitting, when offline or in Low Power Mode. The app cannot replace a safety alarm.</p></details>
+<details><summary>Can I turn off the sensor light?</summary><p>The original app sent brightness settings through the manufacturer’s service. The local server receives the brightness status. Light control is unavailable in this version.</p></details>
+<details><summary>How do I connect Apple Home?</summary><p>After the first reading run <code>sudo systemctl enable --now eco-homekit</code> on Ubuntu. Read the code with <code>cat ~/ecolife/homekit.pin</code>. In Home, add the EcoLife bridge and enter the code manually. You need the same network, mDNS and TCP 51826. Run <code>sudo systemctl restart eco-homekit</code> after adding a sensor. Keep the pairing code private.</p></details>
+</main>
+<footer><div class="wrap"><div class="between"><a class="brand" href="./"><img src="../assets/icon.png" alt="" width="36" height="36">Your Air at Home</a>
+<div><a href="help.html">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/PawelFaron/your-air-at-home">GitHub ↗</a></div></div>
+<p>An independent app for EcoLife AirSensor ECL01. No affiliation with the manufacturer. Screens show sample data.</p>
+</div></footer>
+</body></html>
