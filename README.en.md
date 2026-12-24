@@ -63,4 +63,10 @@ curl -f http://localhost:8080/api/health
 journalctl -u eco-server -u eco-dashboard -n 40
 ```
 
+## Testing
+
+From the source directory run `~/ecolife/venv/bin/python -m unittest discover -s tests -v` after installation. Tests use a temporary database and registry without hardware.
+
+## Project
+
 This independent integration is unaffiliated with the manufacturer. Readings are for information only. This repository includes the server, macOS setup tool and GitHub Pages site in docs. See [asset credits and licences](README.md#projekt). Contact [ecolifesupport@pisz.to](mailto:ecolifesupport@pisz.to).

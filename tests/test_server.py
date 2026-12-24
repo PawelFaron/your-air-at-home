@@ -1,0 +1,83 @@
+"""Offline smoke tests. No network, secrets, production database or hardware needed."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / name) for name in ("server", "provision")]
+
+import dashboard
+import homekit_bridge
+import provision
+
+
+class TestServer(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.registry = Path(tmp.name) / "devices.json"
+        self.registry.write_text("[]")
+        db = str(Path(tmp.name) / "test.db")
+        with patch.dict(os.environ, ECO_DEVICES=str(self.registry), ECO_DB=db):
+            import eco_server
+        self.collector = eco_server
+        for obj, name, value in [
+            (eco_server, "DB_PATH", db), (dashboard, "DB_PATH", db),
+            (homekit_bridge, "DB_PATH", db), (provision, "REGISTRY", self.registry)
+        ]:
+            field = patch.object(obj, name, value)
+            field.start()
+            self.addCleanup(field.stop)
+        self.collector.init_db()
+        dashboard._startup()
+
+    def test_measurement_history_and_rename(self):
+        self.assertEqual(json.loads(dashboard.latest().body), [])
+        uid = "0abc1234"
+        sample = dict(uuid=uid, deviceTime=int(time.time()), sequenceNo=1, measures=[
+            dict(type="TEMP", value=21.1), dict(type="HUMIDITY", value=48),
+            dict(type="PM25", value=1500), dict(type="PM10", value=2320),
+            dict(type="PRESSURE", value=101200), dict(type="VOC", value=33)
+        ])
+        for _ in range(2):
+            self.collector.store_measure("Room", sample)
+        self.collector.store_status("Room", dict(UUID=uid, RSSI=-55, bright=20))
+        self.assertEqual(dashboard.health()["measurements"], 1)
+        latest, = json.loads(dashboard.latest().body)
+        self.assertEqual(latest["rssi"], -55)
+        for metric, value in dict(temp=21.1, humidity=48, pm25=15, pm10=23.2,
+                                  pressure=1012, voc=33).items():
+            self.assertAlmostEqual(latest[metric], value)
+        dashboard.rename(dashboard.Rename(uuid=uid, name="Kuchnia"))
+        self.assertEqual(json.loads(dashboard.latest().body)[0]["name"], "Kuchnia")
+        self.assertEqual(homekit_bridge.list_devices(), [(uid, "Kuchnia")])
+        self.assertEqual(homekit_bridge.latest(uid)["temp"], 21.1)
+        self.assertEqual(json.loads(dashboard.history(uid).body)[0]["temp"], 21.1)
+
+    def test_missing_id_not_exposed(self):
+        self.collector.store_measure("Invalid", dict(deviceTime=int(time.time())))
+        self.assertEqual(homekit_bridge.list_devices(), [])
+        self.assertEqual(json.loads(dashboard.latest().body), [])
+
+    def test_registry_replaces_only_matching_sensor(self):
+        for uid, name in [("1", "Office"), ("2", "Kitchen"), ("1", "Desk")]:
+            provision.save_registry(dict(uuid=uid, name=name))
+        registry = provision.read_registry()
+        self.assertEqual({d["uuid"]: d["name"] for d in registry}, {"1": "Desk", "2": "Kitchen"})
+        self.assertEqual(len(registry), 2)
+        self.assertEqual(self.registry.stat().st_mode & 0o777, 0o600)
+
+    def test_invalid_registry_survives(self):
+        self.registry.write_text("[")
+        with self.assertRaises(json.JSONDecodeError):
+            provision.save_registry(dict(uuid="1", name="Room"))
+        self.assertEqual(self.registry.read_text(), "[")
+
+
+if __name__ == "__main__":
+    unittest.main()

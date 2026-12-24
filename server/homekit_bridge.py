@@ -15,6 +15,7 @@ import os
 import secrets
 import signal
 import sqlite3
+from contextlib import closing
 
 from pyhap.accessory import Accessory, Bridge
 from pyhap.accessory_driver import AccessoryDriver
@@ -64,7 +65,7 @@ def ro():
 
 def name_overrides():
     try:
-        with ro() as c:
+        with closing(ro()) as c:
             return {r["uuid"]: r["name"] for r in c.execute("SELECT uuid,name FROM device_names")}
     except sqlite3.OperationalError:
         return {}
@@ -72,7 +73,7 @@ def name_overrides():
 
 def list_devices():
     ov = name_overrides()
-    with ro() as c:
+    with closing(ro()) as c:
         # A row without a uuid cannot become an accessory: the accessory id is
         # derived from it, and HomeKit needs that id to stay the same across
         # restarts.
@@ -97,7 +98,7 @@ def list_devices():
 
 
 def latest(uuid):
-    with ro() as c:
+    with closing(ro()) as c:
         r = c.execute(
             "SELECT pm25,pm10,voc,temp,humidity FROM measurements WHERE uuid=? "
             "ORDER BY device_time DESC LIMIT 1", (uuid,)

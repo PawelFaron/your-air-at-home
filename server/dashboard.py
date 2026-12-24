@@ -9,6 +9,7 @@ the stable device `uuid`, so renaming never loses history.
 import datetime as dt
 import os
 import sqlite3
+from contextlib import closing
 import statistics
 import time
 
@@ -41,20 +42,20 @@ def rw():
 
 @app.on_event("startup")
 def _startup():
-    with rw() as c:
+    with closing(rw()) as c, c:
         c.execute("CREATE TABLE IF NOT EXISTS device_names(uuid TEXT PRIMARY KEY, name TEXT)")
 
 
 def name_overrides():
     try:
-        with ro() as c:
+        with closing(ro()) as c:
             return {r["uuid"]: r["name"] for r in c.execute("SELECT uuid,name FROM device_names")}
     except sqlite3.OperationalError:
         return {}
 
 
 def q(sql, args=()):
-    with ro() as c:
+    with closing(ro()) as c:
         return [dict(r) for r in c.execute(sql, args).fetchall()]
 
 
@@ -184,7 +185,7 @@ def rename(r: Rename):
     nm = r.name.strip()[:40]
     if not nm:
         return JSONResponse({"error": "empty name"}, status_code=400)
-    with rw() as c:
+    with closing(rw()) as c, c:
         c.execute(
             "INSERT INTO device_names(uuid,name) VALUES(?,?) "
             "ON CONFLICT(uuid) DO UPDATE SET name=excluded.name",
