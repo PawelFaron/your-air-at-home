@@ -86,3 +86,10 @@ Serwer obsługuje ustawienia LED dla przygotowywanej wersji 1.1 aplikacji. Zaktu
 - Kolejne zgłoszenie TCP odbiera polecenie. Po trzech minutach wygasa ono bez dalszych prób. Stan `confirmed` potwierdza jedynie odczyt jasności. Czujnik nie raportuje godzin.
 
 Opis poleceń pochodzi z projektu [EcoLife Local](https://github.com/szupi-ipuzs/ecolife_ha_local).
+
+## Historia pomiarów
+
+Serwer nie usuwa starych pomiarów. Regularnie rób kopie bazy i sprawdzaj wolne miejsce. W przygotowywanej wersji 1.1 aplikacji możesz przeglądać 1 dzień, 7 dni, 30 dni lub własny zakres dat. Zaktualizuj cały serwer zgodnie z instrukcją powyżej.
+
+- `GET /api/range?uuid=…` zwraca pierwszy i ostatni dostępny znacznik czasu w sekundach uniksowych w polach `first` i `last`. Pomija daty sprzed synchronizacji zegara czujnika w 1970 roku.
+- `GET /api/series?uuid=…&metric=temp&start=…&end=…` zwraca pary czasu i wartości. Parametry start i end to sekundy uniksowe. Początek należy do zakresu, koniec jest wyłączny. Pojedyncze żądanie obejmuje najwyżej 32 doby. Aplikacja pobiera kolejne części bez utraty próbek. Dostępne parametry to `temp`, `humidity`, `pm25`, `pm10`, `voc` i `pressure`.

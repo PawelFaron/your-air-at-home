@@ -79,6 +79,38 @@ class TestServer(unittest.TestCase):
         self.assertEqual(self.registry.read_text(), "[")
 
 
+    def test_archive(self):
+        from fastapi.testclient import TestClient
+        import remote
+        from contextlib import closing
+        now = int(time.time())
+        start = now - 170 * 86400
+        with closing(self.collector.db()) as db, db:
+            db.executemany("INSERT INTO measurements(uuid,device_time,temp,pm25) VALUES(?,?,?,?)",
+                [("s",17,9,1), ("s",start,15,5), ("s",start+60,20,None),
+                 ("s",start+120,25,7), ("other",start,60,8), ("s",now+86400,19,1)])
+        key = self.registry.parent / "access"
+        login = ("air", remote.generate(key))
+        with TestClient(remote.create_app(key)) as client:
+            for route in ["series", "range"]:
+                self.assertEqual(client.get("/api/"+route).status_code, 401)
+            client.auth = login
+            bounds = client.get("/api/range?uuid=s").json()
+            self.assertEqual((bounds["first"],bounds["last"]), (start,start+120))
+            self.assertIsNone(client.get("/api/range?uuid=empty").json()["first"])
+            params = dict(uuid="s", metric="temp", start=start, end=start+120)
+            def series(**changes):
+                return client.get("/api/series", params=params | changes)
+            self.assertEqual(series().json(), [[start,15],[start+60,20]])
+            self.assertEqual(series(metric="pm25").json(), [[start,5]])
+            self.assertEqual(series(start=start+120,end=start+121).json(), [[start+120,25]])
+            self.assertEqual(series(end=start+32*86400).status_code, 200)
+            for bad in (dict(end=start),dict(end=start-1),dict(end=start+32*86400+1),
+                        dict(metric="name"),dict(uuid="")):
+                self.assertEqual(series(**bad).status_code, 422)
+        with TestClient(dashboard.app) as local:
+            self.assertEqual(local.get("/api/series",params=params).json(), [[start,15],[start+60,20]])
+
     def test_led_queue(self):
         import base64
         import lighting

@@ -13,6 +13,7 @@ import tempfile
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 
 import dashboard
 import lighting
@@ -121,9 +122,14 @@ def create_app(path=ACCESS):
     if len(fingerprint) != 32:
         raise ValueError("Invalid remote access configuration")
     api = FastAPI(openapi_url=None, redirect_slashes=False)
+    api.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=2)
     api.add_middleware(RequireLogin, fingerprint=fingerprint, salt=salt)
     api.get("/api/latest")(dashboard.latest)
     api.get("/api/history")(history)
+    # enable-remote.sh can also run against an older dashboard installation.
+    if hasattr(dashboard, "series"):
+        api.get("/api/series")(dashboard.series)
+        api.get("/api/range")(dashboard.data_range)
     api.post("/api/rename")(dashboard.rename)
     lighting.routes(api, lambda: dashboard.DB_PATH)
     return api

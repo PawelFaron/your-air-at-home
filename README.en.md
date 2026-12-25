@@ -80,3 +80,10 @@ The server supports LED controls for the upcoming app version 1.1. Update the en
 - Commands are delivered on the next TCP check-in and expire after three minutes. The `confirmed` state refers to brightness only. Sensors do not report their schedule.
 
 Command reference from [EcoLife Local](https://github.com/szupi-ipuzs/ecolife_ha_local).
+
+## Measurement history
+
+The server retains readings indefinitely. Back up the database and monitor free space. In the upcoming app version 1.1 you can choose 1 day, 7 days, 30 days or a custom date range. Update the entire server using the instructions above.
+
+- `GET /api/range?uuid=…` returns the first and last available Unix timestamps in seconds as `first` and `last`. It excludes spurious dates in 1970 before the sensor clock was set.
+- `GET /api/series?uuid=…&metric=temp&start=…&end=…` returns timestamp and value pairs. Use Unix seconds, inclusive start and exclusive end. Each request spans up to 32 days. The app joins consecutive requests without dropping readings. Supported metrics are `temp`, `humidity`, `pm25`, `pm10`, `voc` and `pressure`.

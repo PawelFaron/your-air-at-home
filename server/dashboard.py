@@ -14,7 +14,8 @@ from contextlib import closing
 import statistics
 import time
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -28,6 +29,7 @@ DOW_PL = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
 
 app = FastAPI(title="EcoLife", docs_url=None, redoc_url=None)
 lighting.routes(app, lambda: DB_PATH)
+app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=2)
 
 
 def ro():
@@ -105,13 +107,45 @@ def history(uuid: str, hours: float = 24.0, date: str | None = None):
     return JSONResponse(rows)
 
 
+# Before clock sync an ECL01 can report seconds since boot as dates in 1970.
+# Ignore those dates in the picker. Keep the original measurements intact.
+FIRST_VALID_TIME = 946684800  # 2000-01-01 UTC
+
+
 @app.get("/api/range")
-def data_range(uuid: str):
-    """Earliest/latest day that has data (for the date picker bounds)."""
-    r = q("SELECT MIN(device_time) lo, MAX(device_time) hi FROM measurements WHERE uuid=?", (uuid,))
-    lo, hi = (r[0]["lo"], r[0]["hi"]) if r else (None, None)
-    fmt = lambda t: dt.datetime.fromtimestamp(t).strftime("%Y-%m-%d") if t else None
-    return {"min": fmt(lo), "max": fmt(hi)}
+def data_range(uuid: str = Query(min_length=1, max_length=128)):
+    # Two index seeks, including on databases with years of measurements.
+    sql = ("SELECT device_time FROM measurements WHERE uuid=? "
+           "AND device_time BETWEEN ? AND ? ORDER BY device_time ")
+    params = (uuid, FIRST_VALID_TIME, int(time.time()))
+    def edge(order):
+        rows = q(sql + order + " LIMIT 1", params)
+        return rows[0]["device_time"] if rows else None
+    lo, hi = edge("ASC"), edge("DESC")
+    def fmt(t):
+        return dt.datetime.fromtimestamp(t).date().isoformat() if t else None
+    return {"min": fmt(lo), "max": fmt(hi), "first": lo, "last": hi}
+
+
+@app.get("/api/series")
+def series(uuid: str = Query(min_length=1, max_length=128),
+           metric: str = Query(min_length=1, max_length=12),
+           start: int = Query(ge=0), end: int = Query(ge=1, le=253402300799)):
+    """One exact metric in UTC seconds. Adjacent pages share an exclusive end."""
+    if metric not in METRICS or not 0 < end - start <= 32 * 86400:
+        raise HTTPException(422, "Invalid metric or interval")
+    conn = ro()
+    try:
+        conn.row_factory = None
+        rows = conn.execute(
+            f"SELECT device_time, {metric} FROM measurements WHERE uuid=? "
+            f"AND device_time>=? AND device_time<? AND {metric} IS NOT NULL "
+            "ORDER BY device_time, id",
+            (uuid, max(start, FIRST_VALID_TIME), end),
+        ).fetchall()
+    finally:
+        conn.close()
+    return JSONResponse(rows)
 
 
 # -------------------------------------------------------------------- compare -
