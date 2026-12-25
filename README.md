@@ -79,7 +79,7 @@ Chart.js 4.4.1 jest dostępny na [licencji MIT](server/web/Chart-LICENSE.md). Fo
 
 ## Podświetlenie ECL01
 
-Serwer obsługuje ustawienia LED dla przygotowywanej wersji 1.1 aplikacji. Zaktualizuj cały serwer wraz z usługą eco-server. Nie trzeba ponownie parować urządzeń. Sterowanie czeka jeszcze na test sprzętowy.
+Serwer obsługuje ustawienia LED dla przygotowywanej wersji 1.1 aplikacji. Zaktualizuj cały serwer wraz z usługą eco-server. Nie trzeba ponownie parować urządzeń. Podczas testu z iPhone’em czujnik ECL01 potwierdził kolejno 0%, 10% i 20% jasności. Harmonogram sprawdzono tylko w symulacji.
 
 - `GET /api/led?uuid=…` zwraca jasność zgłoszoną przez czujnik w polu `reported`, wiek odczytu w sekundach w `age` i stan polecenia w `stage`.
 - `POST /api/led` przyjmuje JSON z polami `uuid` i `brightness` od 0 do 100 co 10. Zero wyłącza diody. Opcjonalne pola `start` i `end` to pełne godziny w jednej dobie. Zakres 0–24 oznacza całą dobę. Bez godzin serwer zachowuje dotychczasowe ustawienia.

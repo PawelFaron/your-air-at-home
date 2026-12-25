@@ -73,7 +73,7 @@ This independent integration is unaffiliated with the manufacturer. Readings are
 
 ## ECL01 light controls
 
-The server supports LED controls for the upcoming app version 1.1. Update the entire server including the eco-server service. You can keep your existing pairings. Hardware verification is still pending.
+The server supports LED controls for the upcoming app version 1.1. Update the entire server including the eco-server service. You can keep your existing pairings. In a test with an iPhone, an ECL01 reported 0%, 10% and 20% brightness in sequence. We tested the schedule in simulation only.
 
 - `GET /api/led?uuid=…` returns the sensor reading in `reported`, its age in seconds in `age` and command status in `stage`.
 - `POST /api/led` accepts JSON with `uuid` and `brightness` from 0 to 100 in steps of 10. Zero turns off the LEDs. Optional `start` and `end` are whole hours within a single day. Use 0–24 for all day. Omit both to keep existing hours.
