@@ -79,5 +79,101 @@ class TestServer(unittest.TestCase):
         self.assertEqual(self.registry.read_text(), "[")
 
 
+    def test_led_queue(self):
+        import base64
+        import lighting
+        from Crypto.Cipher import AES
+        from fastapi.testclient import TestClient
+        api = TestClient(dashboard.app)
+        dev = dict(uuid="abc", token="testonly", key=base64.b64encode(os.urandom(16)))
+        self.collector.store_status("Room", dict(UUID="abc", bright=20))
+        db = self.collector.db()
+        self.addCleanup(db.close)
+
+        def beat(bright=20, uid="abc"):
+            iv = os.urandom(16)
+            frame = b"Z" + base64.b64encode(dev["token"].encode()) + base64.b64encode(iv)
+            with db:
+                data = lighting.reply(db, dev, {"UUID": uid, "bright": bright}, frame)
+            if data:
+                self.assertEqual(data[1:25], base64.b64encode(iv))
+                raw = AES.new(base64.b64decode(dev["key"]), AES.MODE_CBC, iv).decrypt(base64.b64decode(data[25:]))
+                return data[:1], json.JSONDecoder().raw_decode(raw.decode("latin1"))[0]
+
+        url = "/api/led"
+        def stage():
+            return api.get(url+"?uuid=abc").json()["stage"]
+        change = dict(uuid="abc", brightness=0)
+        self.assertEqual(stage(), "idle")
+        for bad in [dict(brightness=x) for x in (3, True, -10, "10", 110)] + [dict(start=7), dict(start=7,end=6), dict(start=0,end=25)]:
+            self.assertEqual(api.post(url, json=change | bad).status_code, 422)
+        self.assertEqual(api.post(url, json=change, headers={"origin":"https://example.org"}).status_code, 403)
+        self.assertIsNone(beat())
+        self.assertEqual(api.post(url, json=change).json()["stage"], "queued")
+        self.assertIsNone(beat(uid="other"))
+        self.assertEqual(beat(), (b"S", {"cm":"BRIGHT","data":"0"}))
+        self.assertEqual(stage(), "sent")
+        self.collector.store_status("Room", dict(UUID="abc", bright=0))
+        self.assertIsNone(beat(0))
+        self.assertEqual(stage(), "confirmed")
+        self.assertIsNone(beat(0))
+        api.post(url, json=dict(change, brightness=30))
+        api.post(url, json=dict(change, brightness=40, start=6, end=24))
+        self.assertEqual(beat(), (b"R", {"cm":"BRIGHT","data":"40"}))
+        self.assertEqual(beat(), (b"S", {"cm":"BRIGHTIME","data":[6,24]}))
+        with db:
+            db.execute("UPDATE led_requests SET created=0")
+        self.assertIsNone(beat())
+        self.assertEqual(stage(), "expired")
+        self.assertEqual(api.get(url+"?uuid=abc").json()["brightness"], 40)
+        with db:
+            db.execute("UPDATE status SET recv_at=0")
+        self.assertEqual(api.post(url, json=change).status_code, 409)
+
+
+    def test_tcp_led_delivery(self):
+        """A status frame receives one command and a later frame confirms it."""
+        import asyncio
+        import base64
+        from Crypto.Cipher import AES
+        from Crypto.Util.Padding import pad
+        from fastapi.testclient import TestClient
+
+        key = os.urandom(16)
+        dev = dict(uuid="s1", name="Test", token="testonly", key=base64.b64encode(key).decode())
+        api = TestClient(dashboard.app)
+        url = "/api/led?uuid=s1"
+
+        async def exercise():
+            server = await asyncio.start_server(self.collector.handle, "127.0.0.1", 0)
+            port = server.sockets[0].getsockname()[1]
+
+            async def status(bright):
+                reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                iv = os.urandom(16)
+                raw = json.dumps(dict(UUID="s1", bright=bright)).encode()
+                encrypted = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(raw, 16))
+                writer.write(b"Z" + base64.b64encode(b"testonly") + base64.b64encode(iv)
+                             + base64.b64encode(encrypted) + b"\n")
+                await writer.drain()
+                reply = await asyncio.wait_for(reader.read(), 2)
+                writer.close()
+                await writer.wait_closed()
+                return reply
+
+            async with server:
+                self.assertEqual(await status(20), b"")
+                self.assertEqual(api.get(url).json()["reported"], 20)
+                self.assertEqual(api.post("/api/led", json=dict(uuid="s1", brightness=0)).status_code, 200)
+                self.assertEqual((await status(20))[:1], b"S")
+                self.assertEqual(api.get(url).json()["stage"], "sent")
+                self.assertEqual(await status(0), b"")
+                result = api.get(url).json()
+                self.assertEqual((result["stage"], result["reported"]), ("confirmed", 0))
+
+        with patch.object(self.collector, "DEVICES", [dev]):
+            asyncio.run(exercise())
+
+
 if __name__ == "__main__":
     unittest.main()

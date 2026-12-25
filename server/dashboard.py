@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EcoLife dashboard: JSON API + static frontend (served from ./web).
 
-Reads the SQLite written by eco_server.py. The only thing it writes is a small
+Reads the SQLite written by eco_server.py. The API also stores LED requests and a small
 `device_names` table that lets you rename devices from the UI without touching
 the per-device registry or rewriting measurement rows. Everything is keyed by
 the stable device `uuid`, so renaming never loses history.
@@ -9,6 +9,7 @@ the stable device `uuid`, so renaming never loses history.
 import datetime as dt
 import os
 import sqlite3
+import lighting
 from contextlib import closing
 import statistics
 import time
@@ -26,6 +27,7 @@ METRICS = ("pm25", "pm10", "voc", "temp", "humidity", "pressure")
 DOW_PL = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
 
 app = FastAPI(title="EcoLife", docs_url=None, redoc_url=None)
+lighting.routes(app, lambda: DB_PATH)
 
 
 def ro():

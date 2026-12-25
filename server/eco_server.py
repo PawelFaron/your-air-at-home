@@ -4,7 +4,7 @@ EcoLife self-hosted collector.
 
 Protocol (reverse-engineered):
   * TCP :58300  -> type 'Z' status heartbeat (~every 30s): RSSI, LED color,
-                   brightness, 5V rail. Fire-and-forget.
+                   brightness, 5V rail. May receive pending LED settings.
   * UDP :58300  -> type 'D' measurements (~every 60s): PM2.5, PM10, VOC, TEMP,
                    HUMIDITY, PRESSURE as JSON. Fire-and-forget.
 
@@ -14,6 +14,7 @@ Both are AES-128-CBC encrypted with a per-device key. Frame layout:
 All measurements are stored locally in SQLite.
 """
 import asyncio
+import lighting
 import base64
 import datetime as dt
 import json
@@ -67,6 +68,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_status ON status(uuid, recv_at);
         """
     )
+    lighting.init_db(conn)
     conn.commit()
     conn.close()
 
@@ -172,6 +174,16 @@ async def handle(reader, writer):
             if mtype == "Z":
                 j = json_from(pt, "{")
                 store_status(dev["name"], j)
+                conn = db()
+                try:
+                    with conn:
+                        answer = lighting.reply(conn, dev, j, first)
+                        if answer:
+                            writer.write(answer)
+                finally:
+                    conn.close()
+                if answer:
+                    await writer.drain()
         except Exception as e:  # noqa: BLE001
             emit(f"[{ts()}] {cid} Z decrypt-err {e!r}")
     writer.close()

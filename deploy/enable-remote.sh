@@ -14,6 +14,7 @@ if [[ ! -e .eco-remote.sha256 && ! -t 1 ]]; then
   exit 1
 fi
 sudo loginctl enable-linger "$(id -un)"
+install -m 600 "$src/server/lighting.py" lighting.py
 install -m 600 "$src/server/remote.py" remote.py
 mkdir -p "$HOME/.config/systemd/user"
 sed "s|@DIR@|$dest|g" "$src/deploy/eco-remote.service.in" > "$HOME/.config/systemd/user/eco-remote.service"

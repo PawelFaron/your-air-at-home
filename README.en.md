@@ -22,7 +22,7 @@ hostname -I
 
 An empty list means the server is ready. Open http://IP:8080 using your server’s LAN address instead of IP. On iPhone tap “Connect to server” and enter the same address.
 
-**Restrict access to a trusted network.** The HTTP dashboard listens on all interfaces without authentication. Anyone with access can read measurements and rename sensors. Never expose these ports to the internet. For remote access use a VPN or [the authenticated HTTPS API with Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/en/help.html#remote). The API listens only on 127.0.0.1:8081. Once connected, you can disable the dashboard.
+**Restrict access to a trusted network.** The HTTP dashboard listens on all interfaces without authentication. Anyone with access can read measurements, rename sensors and control the LEDs. Never expose these ports to the internet. For remote access use a VPN or [the authenticated HTTPS API with Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/en/help.html#remote). The API listens only on 127.0.0.1:8081. Once connected, you can disable the dashboard.
 
 | Service | Port | Access |
 | --- | --- | --- |
@@ -70,3 +70,13 @@ From the source directory run `~/ecolife/venv/bin/python -m pip install httpx &&
 ## Project
 
 This independent integration is unaffiliated with the manufacturer. Readings are for information only. This repository includes the server, macOS setup tool and GitHub Pages site in docs. See [asset credits and licences](README.md#projekt). Contact [ecolifesupport@pisz.to](mailto:ecolifesupport@pisz.to).
+
+## ECL01 light controls
+
+The server supports LED controls for the upcoming app version 1.1. Update the entire server including the eco-server service. You can keep your existing pairings. Hardware verification is still pending.
+
+- `GET /api/led?uuid=…` returns the sensor reading in `reported`, its age in seconds in `age` and command status in `stage`.
+- `POST /api/led` accepts JSON with `uuid` and `brightness` from 0 to 100 in steps of 10. Zero turns off the LEDs. Optional `start` and `end` are whole hours within a single day. Use 0–24 for all day. Omit both to keep existing hours.
+- Commands are delivered on the next TCP check-in and expire after three minutes. The `confirmed` state refers to brightness only. Sensors do not report their schedule.
+
+Command reference from [EcoLife Local](https://github.com/szupi-ipuzs/ecolife_ha_local).

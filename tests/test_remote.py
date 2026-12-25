@@ -60,3 +60,17 @@ class TestRemote(unittest.TestCase):
             db.assert_not_called()
             self.assertTrue(self.client.post("/api/rename", json=data, auth=self.login).json()["ok"])
             db.assert_called_once()
+
+    def test_reader_scope(self):
+        import hashlib
+        import os
+        credential = ("ha", "test-only")
+        fingerprint = hashlib.sha256(b"Basic "+base64.b64encode(b"ha:test-only")).hexdigest()
+        with patch.dict(os.environ, ECO_READER_SHA256=fingerprint), TestClient(remote.create_app(self.path)) as api:
+            with patch.object(remote.dashboard, "q", return_value=[]), patch.object(remote.dashboard, "name_overrides", return_value={}):
+                self.assertEqual(api.get("/api/latest", auth=credential).status_code, 200)
+            self.assertEqual(api.get("/api/led?uuid=abc").status_code, 401)
+            self.assertEqual(api.post("/api/led", json={}, auth=credential).status_code, 401)
+            self.assertEqual(api.post("/api/rename", json={}, auth=credential).status_code, 401)
+            self.assertEqual(api.get("/api/history?uuid=abc", auth=credential).status_code, 401)
+            self.assertEqual(api.post("/api/led", json={}, auth=self.login).status_code, 422)

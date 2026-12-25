@@ -24,7 +24,7 @@ hostname -I
 
 Pusta lista oznacza, że panel czeka na dane. Otwórz http://IP:8080 w domowej sieci. Wstaw własny adres zamiast IP. W aplikacji na iPhonie wybierz „Połącz z serwerem” i wpisz ten sam adres.
 
-**Ogranicz dostęp do zaufanej sieci.** Domyślny panel HTTP słucha na wszystkich interfejsach i nie wymaga logowania. Osoby z dostępem mogą czytać pomiary i zmieniać nazwy. Nie wystawiaj tych usług do internetu. Poza domem możesz użyć VPN lub [osobnego API z logowaniem przez HTTPS i Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/pomoc.html#remote). API nasłuchuje tylko na 127.0.0.1:8081. Po jego uruchomieniu możesz wyłączyć panel.
+**Ogranicz dostęp do zaufanej sieci.** Domyślny panel HTTP słucha na wszystkich interfejsach i nie wymaga logowania. Osoby z dostępem mogą czytać pomiary, zmieniać nazwy i sterować diodami LED. Nie wystawiaj tych usług do internetu. Poza domem możesz użyć VPN lub [osobnego API z logowaniem przez HTTPS i Tailscale Funnel](https://pawelfaron.github.io/your-air-at-home/pomoc.html#remote). API nasłuchuje tylko na 127.0.0.1:8081. Po jego uruchomieniu możesz wyłączyć panel.
 
 | Usługa | Port | Dostęp |
 | --- | --- | --- |
@@ -76,3 +76,13 @@ Niezależna integracja z EcoLife AirSensor ECL01. Repozytorium zawiera serwer, n
 Pomoc techniczna [ecolifesupport@pisz.to](mailto:ecolifesupport@pisz.to).
 
 Chart.js 4.4.1 jest dostępny na [licencji MIT](server/web/Chart-LICENSE.md). Fonty [Manrope](docs/assets/Manrope-OFL.txt) i [Fraunces](docs/assets/Fraunces-OFL.txt) są na licencji SIL OFL. Zdjęcia na [licencji Unsplash](https://unsplash.com/license) przedstawiają [dolinę](https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05), [salon](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0), [dom](https://images.unsplash.com/photo-1600585154340-be6161a56a0c) i [las](https://images.unsplash.com/photo-1441974231531-c6227db76b6e).
+
+## Podświetlenie ECL01
+
+Serwer obsługuje ustawienia LED dla przygotowywanej wersji 1.1 aplikacji. Zaktualizuj cały serwer wraz z usługą eco-server. Nie trzeba ponownie parować urządzeń. Sterowanie czeka jeszcze na test sprzętowy.
+
+- `GET /api/led?uuid=…` zwraca jasność zgłoszoną przez czujnik w polu `reported`, wiek odczytu w sekundach w `age` i stan polecenia w `stage`.
+- `POST /api/led` przyjmuje JSON z polami `uuid` i `brightness` od 0 do 100 co 10. Zero wyłącza diody. Opcjonalne pola `start` i `end` to pełne godziny w jednej dobie. Zakres 0–24 oznacza całą dobę. Bez godzin serwer zachowuje dotychczasowe ustawienia.
+- Kolejne zgłoszenie TCP odbiera polecenie. Po trzech minutach wygasa ono bez dalszych prób. Stan `confirmed` potwierdza jedynie odczyt jasności. Czujnik nie raportuje godzin.
+
+Opis poleceń pochodzi z projektu [EcoLife Local](https://github.com/szupi-ipuzs/ecolife_ha_local).

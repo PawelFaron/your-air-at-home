@@ -1,5 +1,7 @@
 """Authenticated iPhone API. Bind only to loopback behind an HTTPS proxy."""
+import asyncio
 import base64
+import getpass
 import datetime as dt
 import hashlib
 import hmac
@@ -13,33 +15,70 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 
 import dashboard
+import lighting
 
 ACCESS = Path(__file__).with_name(".eco-remote.sha256")
 USER = "air"
 
 
-def generate(path=ACCESS):
-    # A generated 192-bit API key doubles as the Basic password. Never use
-    # this fast fingerprint for a user-selected password.
-    password = secrets.token_urlsafe(24)
-    header = b"Basic " + base64.b64encode(f"{USER}:{password}".encode("ascii"))
+def derive(header, salt):
+    return hashlib.pbkdf2_hmac("sha256", header, salt, 600_000)
+
+
+def set_password(password, path=ACCESS):
+    if not password or any(c in password for c in "\r\n"):
+        raise ValueError("A nonempty single-line password is required")
+    header = b"Basic " + base64.b64encode(f"{USER}:{password}".encode())
+    salt = secrets.token_bytes(16)
+    record = "pbkdf2-sha256-600000:" + salt.hex() + ":" + derive(header, salt).hex()
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        f.write(hashlib.sha256(header).hexdigest().encode("ascii"))
+        f.write(record.encode("ascii"))
     os.replace(f.name, path)
+
+
+def generate(path=ACCESS):
+    password = secrets.token_urlsafe(24)
+    set_password(password, path)
     return password
 
 
 class RequireLogin:
-    def __init__(self, app, fingerprint):
+    def __init__(self, app, fingerprint, salt):
         self.app = app
+        self.reader = os.getenv("ECO_READER_SHA256", "")
         self.fingerprint = fingerprint
+        self.salt = salt
+        # Earlier versions issued a 192-bit random key with a SHA-256 fingerprint.
+        self.verified = None if salt else fingerprint
+        self.check_lock = asyncio.Lock()
+
+    async def accepts(self, header):
+        if not header.startswith(b"Basic "):
+            return False
+        candidate = hashlib.sha256(header).digest()
+        if self.verified is not None:
+            return hmac.compare_digest(candidate, self.verified)
+        # Serialize costly checks and cache only a successful match in RAM.
+        async with self.check_lock:
+            if self.verified is not None:
+                return hmac.compare_digest(candidate, self.verified)
+            actual = await asyncio.to_thread(derive, header, self.salt)
+            if not hmac.compare_digest(actual, self.fingerprint):
+                return False
+            self.verified = candidate
+            return True
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         headers = scope["headers"]
         auth = [value for name, value in headers if name == b"authorization"]
-        if len(auth) != 1 or not hmac.compare_digest(hashlib.sha256(auth[0]).digest(), self.fingerprint):
+        read_only = (self.reader and len(auth) == 1 and auth[0].startswith(b"Basic ")
+                     and scope["method"] == "GET" and scope["path"] == "/api/latest"
+                     and hmac.compare_digest(hashlib.sha256(auth[0]).hexdigest(), self.reader))
+        if not read_only and (len(auth) != 1 or not await self.accepts(auth[0])):
+            if auth:
+                await asyncio.sleep(1)
             response = JSONResponse({"detail": "Login required"}, 401, headers={
                 "Cache-Control": "no-store", "WWW-Authenticate": 'Basic realm="Your Air at Home"'
             })
@@ -71,18 +110,32 @@ def history(uuid: str = Query(min_length=1, max_length=128),
 
 
 def create_app(path=ACCESS):
-    fingerprint = bytes.fromhex(path.read_text(encoding="ascii"))
+    record = path.read_text(encoding="ascii")
+    salt = None
+    if record.startswith("pbkdf2-sha256-600000:"):
+        _, encoded, record = record.split(":")
+        salt = bytes.fromhex(encoded)
+        if len(salt) != 16:
+            raise ValueError("Invalid salt")
+    fingerprint = bytes.fromhex(record)
     if len(fingerprint) != 32:
         raise ValueError("Invalid remote access configuration")
     api = FastAPI(openapi_url=None, redirect_slashes=False)
-    api.add_middleware(RequireLogin, fingerprint=fingerprint)
+    api.add_middleware(RequireLogin, fingerprint=fingerprint, salt=salt)
     api.get("/api/latest")(dashboard.latest)
     api.get("/api/history")(history)
     api.post("/api/rename")(dashboard.rename)
+    lighting.routes(api, lambda: dashboard.DB_PATH)
     return api
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["generate"]:
-        sys.exit("Usage: python remote.py generate")
-    print(generate())
+    if sys.argv[1:] == ["generate"]:
+        print(generate())
+    elif sys.argv[1:] == ["password"]:
+        password = getpass.getpass("New API password: ")
+        if password != getpass.getpass("Confirm password: "):
+            sys.exit("Passwords do not match")
+        set_password(password)
+    else:
+        sys.exit("Usage: python remote.py generate|password")
