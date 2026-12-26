@@ -122,7 +122,7 @@ def create_app(path=ACCESS):
     if len(fingerprint) != 32:
         raise ValueError("Invalid remote access configuration")
     api = FastAPI(openapi_url=None, redirect_slashes=False)
-    api.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=2)
+    api.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=9)
     api.add_middleware(RequireLogin, fingerprint=fingerprint, salt=salt)
     api.get("/api/latest")(dashboard.latest)
     api.get("/api/history")(history)

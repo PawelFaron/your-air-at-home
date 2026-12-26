@@ -93,3 +93,32 @@ Serwer nie usuwa starych pomiarów. Regularnie rób kopie bazy i sprawdzaj wolne
 
 - `GET /api/range?uuid=…` zwraca pierwszy i ostatni dostępny znacznik czasu w sekundach uniksowych w polach `first` i `last`. Pomija daty sprzed synchronizacji zegara czujnika w 1970 roku.
 - `GET /api/series?uuid=…&metric=temp&start=…&end=…` zwraca pary czasu i wartości. Parametry start i end to sekundy uniksowe. Początek należy do zakresu, koniec jest wyłączny. Pojedyncze żądanie obejmuje najwyżej 32 doby. Aplikacja pobiera kolejne części bez utraty próbek. Dostępne parametry to `temp`, `humidity`, `pm25`, `pm10`, `voc` i `pressure`.
+
+## Bezstratna kompresja historii
+
+Po aktualizacji całego serwera instalator włącza timer `eco-archive.timer`. Co sześć godzin serwer kompresuje pomiary i statusy starsze niż 24 godziny. Ostatni odczyt każdego czujnika pozostaje pod ręką także wtedy, gdy urządzenie jest offline. Wszystkie dane zostają w pliku `eco.db`. Serwer nie usuwa pomiarów ze względu na ich wiek.
+
+Archiwum dzieli dane na tygodnie UTC dla każdego czujnika. Używa Zstandard na poziomie 22. Przed zastąpieniem wierszy serwer rozpakowuje blok i porównuje wszystkie wartości. Zapis bloku i usunięcie jego nieskompresowanych wierszy odbywają się w jednej transakcji. Wykres pobiera dane tylko dla potrzebnych tygodni. Duże odpowiedzi HTTP są dodatkowo kompresowane gzip, jeśli klient to obsługuje.
+
+Przed pierwszą kompresją zrób kopię mechanizmem SQLite. Nie kopiuj samego pliku bazy podczas pracy serwera z włączonym WAL. Po pierwszym dużym pakowaniu serwer odzyska wolne miejsce przez VACUUM, jeśli ponad połowa stron bazy jest pusta. W trakcie tej operacji SQLite może potrzebować dodatkowego miejsca i na chwilę wstrzymać zapis.
+
+Sprawdzenie harmonogramu, ręczne uruchomienie i kontrola archiwum na standardowej instalacji systemowej.
+
+```bash
+systemctl list-timers eco-archive.timer
+sudo systemctl start eco-archive.service
+cd ~/ecolife
+venv/bin/python eco_archive.py verify
+```
+
+Do pełnego eksportu SQL użyj osobnej kopii. Zapytanie bezpośrednio do tabeli `measurements` nie obejmuje skompresowanych wierszy. Poniższe polecenia tworzą prywatny katalog, zapisują spójną kopię i odtwarzają w niej oryginalne tabele. Zadbaj o wolne miejsce na rozpakowane dane.
+
+```bash
+cd ~/ecolife
+umask 077
+export_dir=$(mktemp -d "$HOME/ecolife-export.XXXXXXXX")
+venv/bin/python -c 'import sqlite3, sys; sqlite3.connect("file:eco.db?mode=ro", uri=True).backup(sqlite3.connect(sys.argv[1]))' "$export_dir/eco.db"
+venv/bin/python eco_archive.py unpack --db "$export_dir/eco.db"
+```
+
+Przechowuj kopie poza publicznym repozytorium. Starsze wersje serwera nie odczytają skompresowanych bloków.

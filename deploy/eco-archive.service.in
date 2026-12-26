@@ -1,0 +1,14 @@
+[Unit]
+Description=Compress EcoLife history without reducing measurement resolution
+After=eco-server.service
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/venv/bin/python @DIR@/eco_archive.py pack --db @DIR@/eco.db --days 1 --logs
+Nice=15
+IOSchedulingClass=idle
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=infinity

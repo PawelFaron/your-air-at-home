@@ -15,6 +15,7 @@ All measurements are stored locally in SQLite.
 """
 import asyncio
 import lighting
+import eco_archive
 import base64
 import datetime as dt
 import json
@@ -69,6 +70,7 @@ def init_db():
         """
     )
     lighting.init_db(conn)
+    eco_archive.init_db(conn)
     conn.commit()
     conn.close()
 
@@ -84,6 +86,10 @@ def store_measure(name, rec):
 
     conn = db()
     try:
+        # Serialize the duplicate check with a concurrent archive commit.
+        conn.execute("BEGIN IMMEDIATE")
+        if eco_archive.duplicate(conn, rec.get("uuid"), rec.get("deviceTime"), rec.get("sequenceNo")):
+            return
         conn.execute(
             """INSERT OR IGNORE INTO measurements
                (uuid,name,device_time,seq,pm25,pm10,voc,temp,humidity,pressure,recv_at)

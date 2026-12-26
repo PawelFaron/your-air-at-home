@@ -45,7 +45,8 @@ class TestRemote(unittest.TestCase):
             self.assertEqual(self.client.get(path, auth=self.login).status_code, 404)
 
     def test_authenticated_calls(self):
-        with patch.object(remote.dashboard, "q", return_value=[]), patch.object(remote.dashboard, "name_overrides", return_value={}):
+        with patch.object(remote.dashboard, "q", return_value=[]), patch.object(remote.dashboard, "name_overrides", return_value={}), \
+                patch.object(remote.dashboard, "ro"), patch.object(remote.dashboard.eco_archive, "readings", return_value=[]):
             for path in ["/api/latest", "/api/history?uuid=a&hours=168", "/api/history?uuid=a&date=2026-03-12"]:
                 r = self.client.get(path, auth=self.login)
                 self.assertEqual(r.status_code, 200)

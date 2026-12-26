@@ -10,6 +10,7 @@ import datetime as dt
 import os
 import sqlite3
 import lighting
+import eco_archive
 from contextlib import closing
 import statistics
 import time
@@ -29,7 +30,7 @@ DOW_PL = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"]
 
 app = FastAPI(title="EcoLife", docs_url=None, redoc_url=None)
 lighting.routes(app, lambda: DB_PATH)
-app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=2)
+app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=9)
 
 
 def ro():
@@ -99,12 +100,10 @@ def history(uuid: str, hours: float = 24.0, date: str | None = None):
     else:
         hi = time.time() + 1
         lo = hi - hours * 3600
-    rows = q(
-        "SELECT device_time,pm25,pm10,voc,temp,humidity,pressure FROM measurements "
-        "WHERE uuid=? AND device_time>=? AND device_time<? ORDER BY device_time ASC",
-        (uuid, lo, hi),
-    )
-    return JSONResponse(rows)
+    with closing(ro()) as db:
+        rows = eco_archive.readings(db, uuid, lo, hi, METRICS)
+    keys = ("device_time", *METRICS)
+    return JSONResponse([dict(zip(keys, row)) for row in rows])
 
 
 # Before clock sync an ECL01 can report seconds since boot as dates in 1970.
@@ -114,14 +113,13 @@ FIRST_VALID_TIME = 946684800  # 2000-01-01 UTC
 
 @app.get("/api/range")
 def data_range(uuid: str = Query(min_length=1, max_length=128)):
-    # Two index seeks, including on databases with years of measurements.
-    sql = ("SELECT device_time FROM measurements WHERE uuid=? "
-           "AND device_time BETWEEN ? AND ? ORDER BY device_time ")
-    params = (uuid, FIRST_VALID_TIME, int(time.time()))
-    def edge(order):
-        rows = q(sql + order + " LIMIT 1", params)
-        return rows[0]["device_time"] if rows else None
-    lo, hi = edge("ASC"), edge("DESC")
+    edges = q("""SELECT MIN(lo) lo, MAX(hi) hi FROM (
+        SELECT MIN(device_time) lo, MAX(device_time) hi FROM measurements
+        WHERE uuid=? AND device_time BETWEEN ? AND ?
+        UNION ALL
+        SELECT MIN(lo), MAX(hi) FROM history_blocks
+        WHERE kind='measurements' AND uuid=?)""", (uuid, FIRST_VALID_TIME, int(time.time()), uuid))
+    lo, hi = edges[0]["lo"], edges[0]["hi"]
     def fmt(t):
         return dt.datetime.fromtimestamp(t).date().isoformat() if t else None
     return {"min": fmt(lo), "max": fmt(hi), "first": lo, "last": hi}
@@ -134,18 +132,9 @@ def series(uuid: str = Query(min_length=1, max_length=128),
     """One exact metric in UTC seconds. Adjacent pages share an exclusive end."""
     if metric not in METRICS or not 0 < end - start <= 32 * 86400:
         raise HTTPException(422, "Invalid metric or interval")
-    conn = ro()
-    try:
-        conn.row_factory = None
-        rows = conn.execute(
-            f"SELECT device_time, {metric} FROM measurements WHERE uuid=? "
-            f"AND device_time>=? AND device_time<? AND {metric} IS NOT NULL "
-            "ORDER BY device_time, id",
-            (uuid, max(start, FIRST_VALID_TIME), end),
-        ).fetchall()
-    finally:
-        conn.close()
-    return JSONResponse(rows)
+    with closing(ro()) as db:
+        rows = eco_archive.readings(db, uuid, max(start, FIRST_VALID_TIME), end, [metric])
+    return JSONResponse([row for row in rows if row[1] is not None])
 
 
 # -------------------------------------------------------------------- compare -
@@ -176,14 +165,13 @@ def compare(uuid: str, metric: str = "temp", groupby: str = "dow"):
     if groupby not in ("hour", "dow", "day", "week", "month"):
         return JSONResponse({"error": "bad groupby"}, status_code=400)
 
-    rows = q(
-        f"SELECT device_time, {metric} v FROM measurements WHERE uuid=? AND {metric} IS NOT NULL "
-        "ORDER BY device_time ASC",
-        (uuid,),
-    )
+    with closing(ro()) as db:
+        rows = eco_archive.readings(db, uuid, 0, 253402300800, [metric])
     buckets = {}
-    for r in rows:
-        d = dt.datetime.fromtimestamp(r["device_time"])
+    for stamp, value in rows:
+        if value is None:
+            continue
+        d = dt.datetime.fromtimestamp(stamp)
         if groupby == "hour":
             key, label, sort = d.hour, f"{d.hour:02d}:00", d.hour
         elif groupby == "dow":
@@ -195,7 +183,7 @@ def compare(uuid: str, metric: str = "temp", groupby: str = "dow"):
         else:  # month
             key = label = d.strftime("%Y-%m"); sort = (d.year, d.month)
         b = buckets.setdefault(key, {"label": label, "sort": sort, "vals": []})
-        b["vals"].append(r["v"])
+        b["vals"].append(value)
 
     result = []
     for b in buckets.values():
@@ -232,8 +220,11 @@ def rename(r: Rename):
 
 @app.get("/api/health")
 def health():
-    n = q("SELECT COUNT(*) c FROM measurements")[0]["c"]
-    last = q("SELECT MAX(recv_at) m FROM measurements")[0]["m"]
+    summary = q("""SELECT SUM(c) c, MAX(m) m FROM (
+        SELECT COUNT(*) c, MAX(recv_at) m FROM measurements
+        UNION ALL SELECT SUM(n), MAX(received) FROM history_blocks WHERE kind='measurements'
+    )""")[0]
+    n, last = summary["c"], summary["m"]
     return {"measurements": n, "last_recv_at": last, "age_sec": (int(time.time()) - last) if last else None}
 
 

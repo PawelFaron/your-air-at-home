@@ -111,6 +111,93 @@ class TestServer(unittest.TestCase):
         with TestClient(dashboard.app) as local:
             self.assertEqual(local.get("/api/series",params=params).json(), [[start,15],[start+60,20]])
 
+    def test_compression_and_late_measurements(self):
+        import eco_archive as arc
+        from contextlib import closing
+        stamp = (int(time.time()) // arc.WEEK - 3) * arc.WEEK
+        uid = "room"
+        def add(t, seq):
+            self.collector.store_measure("Pokój", dict(uuid=uid, deviceTime=t, sequenceNo=seq,
+                measures=[dict(type="TEMP", value=21.125), dict(type="PM25", value=seq*11)]))
+        for i in range(9):
+            add(stamp + 60*i, i)
+        add(stamp + 120, 42)
+        add(stamp + arc.WEEK, 43)
+        add(int(time.time()) - 10, 44)
+        self.collector.store_measure("Offline",dict(uuid="old",deviceTime=stamp,sequenceNo=1,measures=[]))
+        self.collector.store_measure("Offline",dict(uuid="old",deviceTime=stamp+1,sequenceNo=2,measures=[]))
+        def snapshots():
+            return (dashboard.health()["measurements"],dashboard.data_range(uid),
+                    dashboard.history(uid, hours=24*60).body, dashboard.compare(uid, "temp","day"),
+                    dashboard.series(uid, "pm25", stamp, stamp + 28*arc.DAY).body,
+                    dashboard.series(uid, "temp", stamp+60, stamp+180).body,
+                    homekit_bridge.latest(uid))
+        before = snapshots()
+        with closing(self.collector.db()) as db:
+            with db:
+                db.executemany("INSERT INTO status(uuid,bright,recv_at) VALUES(?,?,?)",
+                               [(uid,20,stamp), (uid,0,stamp+1), (uid,10,stamp+2)])
+            def raw():
+                return [db.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in arc.COLUMNS]
+            original = raw()
+            arc.pack(db,stamp+240)
+            self.assertEqual(snapshots(),before)
+            self.assertEqual([r[-1] for r in raw()[1]], [stamp+2])
+            self.assertIn("old", [s["uuid"] for s in json.loads(dashboard.latest().body)])
+            add(stamp+60,1)
+            self.assertEqual(snapshots(),before)
+            add(stamp+1,45)
+            last = snapshots()
+            self.assertEqual(last[0],before[0]+1)
+            for _ in range(2):
+                arc.pack(db,int(time.time())-arc.DAY)
+                self.assertEqual(snapshots(),last)
+            arc.verify(db,restore=True)
+            recovered = raw()
+            self.assertEqual(recovered[0][:-1],original[0])
+            self.assertEqual(recovered[1],original[1])
+            self.assertEqual(snapshots(),last)
+
+    def test_bad_compression_preserves_originals(self):
+        from contextlib import closing
+        import eco_archive as arc
+        t = int(time.time()) - 200000
+        with closing(self.collector.db()) as db:
+            with db:
+                db.executemany("INSERT INTO measurements(uuid,device_time,seq,recv_at) VALUES(?,?,1,?)",
+                               [("s",t,t), ("s",t+60,t+60)])
+            with patch.object(arc, "decode", return_value=[]), self.assertRaises(ValueError):
+                arc.pack(db,t+1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM measurements").fetchone()[0],2)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM history_blocks").fetchone()[0],0)
+            arc.pack(db,t+1)
+            with db:
+                db.execute("UPDATE history_blocks SET payload=x'123456'")
+            with self.assertRaises(arc.zstd.ZstdError):
+                arc.verify(db,restore=True)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM history_blocks").fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM measurements").fetchone()[0],1)
+
+    def test_rotated_logs(self):
+        import datetime as dt
+        import eco_archive as arc
+        folder = self.registry.parent
+        today = dt.date.today()
+        log = folder/"eco_server.log"
+        log.write_text("active")
+        days = [folder/("eco_server.log."+str(today-dt.timedelta(days=i))) for i in (1,6)]
+        for path in days:
+            path.write_bytes(b"diagnostics"*10000)
+        expired = folder/("eco_server.log."+str(today-dt.timedelta(days=7))+".zst")
+        expired.touch()
+        arc.compress_logs(folder)
+        self.assertFalse(expired.exists())
+        self.assertEqual(log.read_text(),"active")
+        for path in days:
+            self.assertFalse(path.exists())
+            with arc.zstd.open(str(path)+".zst","rb") as f:
+                self.assertEqual(f.read(), b"diagnostics"*10000)
+
     def test_led_queue(self):
         import base64
         import lighting

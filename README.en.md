@@ -87,3 +87,32 @@ The server retains readings indefinitely. Back up the database and monitor free 
 
 - `GET /api/range?uuid=…` returns the first and last available Unix timestamps in seconds as `first` and `last`. It excludes spurious dates in 1970 before the sensor clock was set.
 - `GET /api/series?uuid=…&metric=temp&start=…&end=…` returns timestamp and value pairs. Use Unix seconds, inclusive start and exclusive end. Each request spans up to 32 days. The app joins consecutive requests without dropping readings. Supported metrics are `temp`, `humidity`, `pm25`, `pm10`, `voc` and `pressure`.
+
+## Lossless history compression
+
+After a full server upgrade, the installer enables `eco-archive.timer`. Every six hours the server compresses measurements and status reports older than 24 hours. The latest reading for each sensor remains directly available even when that device goes offline. All history stays in `eco.db` without an expiry date.
+
+The server stores one block per sensor, record type and UTC week using Zstandard level 22. It decompresses each new block and compares every field before replacing the original rows in one transaction. Charts read only the weeks they need. Large HTTP responses use gzip when supported by the client.
+
+Use SQLite's backup mechanism before the first run. Copying only the main database file during WAL writes can miss recent changes. If more than half of the pages are free after packing, the server runs VACUUM to reclaim space. This may need temporary disk space and briefly delay writes.
+
+Check the timer, start a manual run and verify the archive on a standard system installation.
+
+```bash
+systemctl list-timers eco-archive.timer
+sudo systemctl start eco-archive.service
+cd ~/ecolife
+venv/bin/python eco_archive.py verify
+```
+
+Direct SQL queries on the `measurements` table omit compressed rows. For a full SQL export, restore the original tables in a separate snapshot. Allow enough disk space for uncompressed data.
+
+```bash
+cd ~/ecolife
+umask 077
+export_dir=$(mktemp -d "$HOME/ecolife-export.XXXXXXXX")
+venv/bin/python -c 'import sqlite3, sys; sqlite3.connect("file:eco.db?mode=ro", uri=True).backup(sqlite3.connect(sys.argv[1]))' "$export_dir/eco.db"
+venv/bin/python eco_archive.py unpack --db "$export_dir/eco.db"
+```
+
+Keep backups outside the public repository. Older servers cannot read compressed blocks.

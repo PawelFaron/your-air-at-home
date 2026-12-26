@@ -1,0 +1,10 @@
+[Unit]
+Description=Maintain EcoLife history every six hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:20:00
+Persistent=true
+RandomizedDelaySec=90
+
+[Install]
+WantedBy=timers.target

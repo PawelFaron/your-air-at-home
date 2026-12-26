@@ -45,3 +45,9 @@ else
   curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8080/api/health
   echo
 fi
+
+# Start maintenance only after upgrading both the writer and the readers.
+sed -e "s|@DIR@|$dest|g" -e "s|@USER@|$owner|g" "$src/deploy/eco-archive.service.in" | sudo tee /etc/systemd/system/eco-archive.service >/dev/null
+sudo install -m 644 "$src/deploy/eco-archive.timer" /etc/systemd/system/eco-archive.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now eco-archive.timer
