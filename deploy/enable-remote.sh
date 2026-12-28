@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enable the HTTPS backend for an existing installation. Funnel is configured separately.
+# Enable the HTTPS backend for an existing installation. Configure HTTPS separately on the reverse proxy.
 set -euo pipefail
 umask 077
 src=$(cd "$(dirname "$0")/.." && pwd)

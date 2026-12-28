@@ -32,7 +32,7 @@ systemctl is-active eco-server eco-dashboard
 curl -f http://localhost:8080/api/latest
 hostname -I</code></pre>
 <p>Two “active” results and an empty list <code>[]</code> mean the server is ready. Reserve its local IPv4 address in your router. Replace <code>IP</code> with that address and <code>LOGIN</code> with your Ubuntu username throughout this guide.</p>
-<p><strong>The HTTP dashboard is unencrypted and has no login.</strong> Anyone with access can read measurements, rename sensors and control the LEDs. Limit access to your trusted network. Your phone needs TCP 8080, the sensor needs TCP and UDP 58300, and the Mac needs SSH. Never forward these ports to the internet. For remote access use a VPN or <a href="#remote">HTTPS with sign-in</a>.</p>
+<p><strong>The HTTP dashboard is unencrypted and has no login.</strong> Anyone with access can read measurements, rename sensors and control the LEDs. Limit access to your trusted network. Your phone needs TCP 8080, the sensor needs TCP and UDP 58300, and the Mac needs SSH. Never forward these ports to the internet. For remote access use <a href="#remote">HTTPS with sign-in</a>.</p>
 <h2>2. Pair one sensor from your Mac</h2>
 <p>Pairing changes the settings on your device. Put only one of your own sensors into setup mode at a time. Use a dedicated Wi-Fi network with access to the server. Your Mac may briefly lose internet access. Save this guide before you start.</p>
 <pre tabindex="0"><code>cd ~
@@ -56,29 +56,34 @@ ssh -t LOGIN@IP 'cd ~/ecolife &amp;&amp; cp -p devices.json devices.backup &amp;
 <h2 id="iphone">4. Connect your iPhone</h2>
 <ol><li>Join the same network. Open <code>http://IP:8080</code> in Safari. The first reading can take a few minutes. The server’s web dashboard uses Polish labels.</li><li>Tap “Connect to server” in Your Air at Home. Enter any name and the full address including <code>http://</code> and the port.</li><li>Tap “Test connection”, allow Local Network access and tap “Save”. Add more servers in Settings.</li><li>Swipe between rooms and tap any measurement to see its chart.</li></ol>
 <h2 id="remote">Check your sensors away from home</h2>
-<p>Use your own VPN or run the optional API behind <a href="https://tailscale.com/kb/1223/funnel">Tailscale Funnel</a>. Funnel makes an HTTPS address public. Your iPhone only needs internet access. Anyone with the password can read measurements and history, rename sensors and control the LEDs.</p>
-<ol><li>On a server already running this project, install Tailscale and sign in. Follow the Tailscale instructions to enable HTTPS and Funnel permissions. Make sure port 8081 and the <code>/ecolife</code> path are free. Check that other services on this HTTPS host can be public.</li>
+<p>Enter your own server’s HTTPS address in the app. Anyone with the username and password can read measurements and history, rename sensors and control the LEDs.</p>
+<ol><li>Set up a domain with a valid HTTPS certificate. This example assumes Nginx runs on the same machine as the sensor server and the <code>/ecolife/</code> path is free.</li>
 <li>Run these commands in a private terminal on Ubuntu. Save the password in a password manager. The username is <code>air</code>. The script only displays the password during initial setup.</li></ol>
 <pre tabindex="0"><code>cd ~/your-air-at-home
 git pull --ff-only
-bash deploy/enable-remote.sh
-sudo tailscale funnel status</code></pre>
-<p>Once the API is ready and you have checked existing routes, add the path for the app. Never forward ports 8080, 8081 or 58300 in your router.</p>
-<pre tabindex="0"><code>sudo tailscale funnel --bg --https=443 --set-path=/ecolife http://127.0.0.1:8081
-sudo tailscale funnel status</code></pre>
-<p>Open Settings in the app. Tap the pencil next to your server to keep your calibration and alerts. Enter the HTTPS address from the output including <code>/ecolife</code>. Leave out <code>/api/latest</code>. Turn on “Sign in”, enter the username and password, test the connection and tap Save. Turn off Wi-Fi on your iPhone and open History over mobile data.</p>
+bash deploy/enable-remote.sh</code></pre>
+<p>Once the script confirms the API is ready, add this block to your HTTPS <code>server</code> configuration on port 443. Never expose ports 8080, 8081 or 58300 to the internet.</p>
+<pre tabindex="0"><code>location /ecolife/ {
+    proxy_pass http://127.0.0.1:8081/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+}</code></pre>
+<p>Test the configuration and reload Nginx. Replace the example domain with yours. The server should return 401 without credentials.</p>
+<pre tabindex="0"><code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+curl -sS -o /dev/null -w '%{http_code}\n' https://air.example.com/ecolife/api/latest</code></pre>
+<p>Open Settings in the app. Tap the pencil next to your server to keep your calibration and alerts. Enter your HTTPS address, for example <code>https://air.example.com/ecolife</code>. Leave out <code>/api/latest</code>. Turn on “Sign in”, enter the username and password, test the connection and tap Save. Turn off Wi-Fi on your iPhone and open History over mobile data.</p>
 <p>Once connected, you can close the old HTTP dashboard on your home network. Other devices using port 8080 will need the new settings. The collector and Apple Home run independently.</p>
 <pre tabindex="0"><code>sudo systemctl disable --now eco-dashboard.service</code></pre>
 <details><summary>How do I change the password or turn off access?</summary><p>Run these commands and save the new password on each phone. Restarting the service invalidates the old password.</p>
 <pre tabindex="0"><code>cd ~/ecolife
 venv/bin/python remote.py generate &amp;&amp; systemctl --user restart eco-remote</code></pre>
-<p>To turn off access, remove only the EcoLife route and stop the API.</p>
-<pre tabindex="0"><code>sudo tailscale funnel --https=443 --set-path=/ecolife off
+<p>To turn off access, remove the <code>location /ecolife/</code> block from Nginx and run these commands.</p>
+<pre tabindex="0"><code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx
 systemctl --user disable --now eco-remote</code></pre></details>
 <h2 id="faq">Frequently asked questions</h2>
 <details id="history"><summary>How can I choose a date range?</summary><p>In the upcoming version 1.1, open History and choose 1 day, 7 days, 30 days or Custom. A custom range includes both selected dates. Use Single day to pick one date. All history covers the first through the last available day for this sensor.</p><p>Update the server to use longer periods. Your existing pairings will keep working. The app downloads the selected measurement in batches. Pull down to refresh the chart. The server keeps readings indefinitely, so check disk space and back up your database regularly.</p></details>
 <details><summary>How do I read a chart?</summary><p>The small charts cover six hours. Tap a tile to open History. On longer ranges, Trend shows the average for each time window and a shaded band from the lowest to the highest reading. For the full day the window is 15 minutes. Select “All readings” for individual samples. A gap indicates missing data.</p><p>Tap or drag to check an actual reading. Tap Minimum or Maximum to jump to that measurement, then “Last reading” to return. Statistics use all readings with your calibration applied. Changing the view does not affect alerts.</p></details>
-<details><summary>Why can’t I open the dashboard?</summary><p>Check the address, port 8080, firewall and Wi-Fi client isolation. Guest networks often block communication between devices. If Safari works, check Settings → Privacy &amp; Security → Local Network. A VPN may also change the route to your server.</p></details>
+<details><summary>Why can’t I open the dashboard?</summary><p>Check the address, port 8080, firewall and Wi-Fi client isolation. Guest networks often block communication between devices. If Safari works, check Settings → Privacy &amp; Security → Local Network.</p></details>
 <details><summary>The dashboard opens but there is no data</summary><p>Check report_host, TCP and UDP port 58300, devices.json and <code>systemctl status eco-server</code>. If the server IP changed, restore its address reservation or pair the sensor again.</p></details>
 <details><summary>How do I calibrate a reading?</summary><p>Place a reference device next to the sensor and let both settle. Tap the sliders, select a measurement and choose “Reference”. If the sensor reads 21.0°C and the thermometer reads 21.1°C, enter 21.1. Tap “Apply”, then “Save”. The +0.1°C offset affects charts and alerts on this phone. Humidity uses percentage points. The dashboard and Apple Home keep the original values.</p></details>
 <details><summary>What triggers a notification?</summary><p>Tap the bell, enable notifications and save. The initial limits are PM2.5 above 35 and PM10 above 50 µg/m³, temperature outside 18–26°C and humidity outside 35–65%. Adjust them separately for each room. Quiet hours run from 10 pm to 7 am local time. The same event can repeat after two hours. Choose another interval or “Only once”.</p></details>
