@@ -79,7 +79,7 @@ Chart.js 4.4.1 jest dostępny na [licencji MIT](server/web/Chart-LICENSE.md). Fo
 
 ## Podświetlenie ECL01
 
-Serwer obsługuje ustawienia LED dla przygotowywanej wersji 1.1 aplikacji. Zaktualizuj cały serwer wraz z usługą eco-server. Nie trzeba ponownie parować urządzeń. Podczas testu z iPhone’em czujnik ECL01 potwierdził kolejno 0%, 10% i 20% jasności. Harmonogram sprawdzono tylko w symulacji.
+Od wersji 1.1 aplikacji możesz sterować diodami LED czujnika. Zaktualizuj cały serwer wraz z usługą eco-server. Nie trzeba ponownie parować urządzeń. Podczas testu z iPhone’em czujnik ECL01 potwierdził kolejno 0%, 10% i 20% jasności. Harmonogram sprawdzono tylko w symulacji.
 
 - `GET /api/led?uuid=…` zwraca jasność zgłoszoną przez czujnik w polu `reported`, wiek odczytu w sekundach w `age` i stan polecenia w `stage`.
 - `POST /api/led` przyjmuje JSON z polami `uuid` i `brightness` od 0 do 100 co 10. Zero wyłącza diody. Opcjonalne pola `start` i `end` to pełne godziny w jednej dobie. Zakres 0–24 oznacza całą dobę. Bez godzin serwer zachowuje dotychczasowe ustawienia.
@@ -89,7 +89,7 @@ Opis poleceń pochodzi z projektu [EcoLife Local](https://github.com/szupi-ipuzs
 
 ## Historia pomiarów
 
-Serwer nie usuwa starych pomiarów. Regularnie rób kopie bazy i sprawdzaj wolne miejsce. W przygotowywanej wersji 1.1 aplikacji możesz przeglądać 1 dzień, 7 dni, 30 dni lub własny zakres dat. Zaktualizuj cały serwer zgodnie z instrukcją powyżej.
+Serwer nie usuwa starych pomiarów. Regularnie rób kopie bazy i sprawdzaj wolne miejsce. Od wersji 1.1 aplikacji możesz przeglądać 1 dzień, 7 dni, 30 dni lub własny zakres dat. Zaktualizuj cały serwer zgodnie z instrukcją powyżej.
 
 - `GET /api/range?uuid=…` zwraca pierwszy i ostatni dostępny znacznik czasu w sekundach uniksowych w polach `first` i `last`. Pomija daty sprzed synchronizacji zegara czujnika w 1970 roku.
 - `GET /api/series?uuid=…&metric=temp&start=…&end=…` zwraca pary czasu i wartości. Parametry start i end to sekundy uniksowe. Początek należy do zakresu, koniec jest wyłączny. Pojedyncze żądanie obejmuje najwyżej 32 doby. Aplikacja pobiera kolejne części bez utraty próbek. Dostępne parametry to `temp`, `humidity`, `pm25`, `pm10`, `voc` i `pressure`.
